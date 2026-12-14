@@ -80,8 +80,8 @@ const MIN_FONT = 12;
 const MAX_FONT = 44;
 /** Minsta textstorlek när texten krymps för att låten ska rymmas i två spalter */
 const FIT_MIN_FONT = 14;
-/** Taktarter att välja mellan i visningsläget ('' = ingen angiven) */
-const TIME_OPTIONS = ['', '2/4', '3/4', '4/4', '5/4', '6/8', '7/8', '9/8', '12/8'];
+/** Taktarter att välja mellan i visningsläget (utan angiven takt gäller 4/4, som för metronomen) */
+const TIME_OPTIONS = ['2/4', '3/4', '4/4', '5/4', '6/8', '7/8', '9/8', '12/8'];
 /** Kapot innan det stängdes av med ett tryck mitt på, per låt (och setlista), så länge appen är öppen */
 const capoBeforeOff = new Map<string, number>();
 
@@ -701,8 +701,9 @@ export function SongPage() {
   const setTempo = (n: number | undefined) =>
     void saveSong({ id: song.id, content: upsertDirective(song.content, 'tempo', n ? String(Math.max(20, Math.min(400, n))) : '') });
   const setTime = (t: string) => void saveSong({ id: song.id, content: upsertDirective(song.content, 'time', t) });
-  const timeValue = parsed.meta.time?.trim() ?? '';
-  const tempoLabel = bpm ? `${bpm}${timeValue ? ` · ${timeValue}` : ''}` : timeValue;
+  // Utan angiven takt gäller 4/4 (metronomen räknar då fyra slag per takt)
+  const timeValue = parsed.meta.time?.trim() || '4/4';
+  const tempoLabel = bpm ? `${bpm} · ${timeValue}` : parsed.meta.time?.trim() ?? '';
   // Samma val för tonart och kapo; knappen visas vid båda så att det syns vad som gäller
   const scopeButton = setlistItem && (
     <button
@@ -1035,7 +1036,7 @@ export function SongPage() {
                   {!TIME_OPTIONS.includes(timeValue) && <option value={timeValue}>{timeValue}</option>}
                   {TIME_OPTIONS.map((t) => (
                     <option key={t} value={t}>
-                      {t || 'Takt'}
+                      {t}
                     </option>
                   ))}
                 </select>
