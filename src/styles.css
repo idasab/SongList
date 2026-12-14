@@ -2380,6 +2380,125 @@ textarea.note-text {
   }
 }
 
+/* Urtavla ovanför metronomknappen medan den spelar: visare och en prick per slag */
+.metro-dial {
+  position: absolute;
+  /* Mitt över metronomknappen */
+  right: calc(16px + 56px + 12px + 24px + var(--safe-right));
+  transform: translateX(50%);
+  bottom: calc(20px + 48px + 10px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+/* En sida i taget: knappen står i hörnet, rutan linjerar med dess högerkant */
+.metro-dial.alone {
+  right: calc(16px + var(--safe-right));
+  transform: none;
+}
+
+.metro-face {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+/* Visaren svänger kring en punkt nära botten, som armen på en metronom */
+.metro-needle {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  width: 3px;
+  height: 48px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: 50% 100%;
+  transition-property: transform;
+  transition-timing-function: ease-in-out;
+}
+
+/* Vikten på visaren */
+.metro-needle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.metro-pivot {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: var(--accent-ink);
+}
+
+/* Streck vid visarens ytterlägen */
+.metro-mark {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  width: 2px;
+  height: 52px;
+  margin-left: -1px;
+  background: linear-gradient(to bottom, var(--text-muted) 0 6px, transparent 6px);
+  opacity: 0.5;
+  transform-origin: 50% 100%;
+}
+
+.metro-mark.left {
+  transform: rotate(-28deg);
+}
+
+.metro-mark.right {
+  transform: rotate(28deg);
+}
+
+.metro-dots {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.metro-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+}
+
+/* Första slaget (betoningen) lite större */
+.metro-dots span.first {
+  width: 11px;
+  height: 11px;
+}
+
+.metro-dots span.on {
+  background: var(--accent);
+}
+
 /* Taktart i verktygsraden */
 .tool-select {
   min-height: 36px;

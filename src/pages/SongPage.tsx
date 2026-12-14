@@ -62,6 +62,7 @@ import { liveSetlists, liveSongs, useStore } from '../store/useStore';
 import { mergeSongs, splitSongFiles } from '../services/mergeSongs';
 import { ExportSheet } from '../components/ExportSheet';
 import { TapTempoSheet } from '../components/TapTempo';
+import { MetronomeDial, type MetronomeDialHandle } from '../components/MetronomeDial';
 import { newId, songFiles, type Song, type SongAttachment } from '../lib/model';
 import { Metronome, beatsPerBar, parseTempo } from '../lib/metronome';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -395,11 +396,13 @@ export function SongPage() {
   const beats = beatsPerBar(parsed.meta.time);
   const [ticking, setTicking] = useState(false);
   const metroRef = useRef<HTMLButtonElement>(null);
+  const dialRef = useRef<MetronomeDialHandle>(null);
   const metronome = useRef<Metronome | null>(null);
   const toggleMetronome = () => {
     if (!bpm) return;
-    // Knappen blinkar i takt, starkare på första slaget
+    // Knappen blinkar i takt, starkare på första slaget, och urtavlan ovanför följer med
     metronome.current ??= new Metronome((beat) => {
+      dialRef.current?.beat(beat);
       const el = metroRef.current;
       if (!el) return;
       el.classList.remove('tick', 'tick-accent');
@@ -1289,6 +1292,7 @@ export function SongPage() {
           {scrolling ? <Pause size={24} /> : <Play size={24} />}
         </button>
         )}
+        {bpm && ticking && <MetronomeDial ref={dialRef} bpm={bpm} beats={beats} alone={paged} />}
         {/* Lyssna på takten: intill play-knappen, blinkar i takt (starkare på första slaget) */}
         {bpm && (
           <button
