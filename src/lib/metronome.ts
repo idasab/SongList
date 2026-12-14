@@ -80,6 +80,15 @@ export class Metronome {
     });
   }
 
+  /** Byter tempo eller takt medan metronomen spelar, utan att börja om från första slaget. */
+  update(bpm: number, beats: number) {
+    this.bpm = bpm;
+    if (beats !== this.beats) {
+      this.beats = beats;
+      this.beat %= beats;
+    }
+  }
+
   stop() {
     this.run++;
     if (this.timer > 0) window.clearInterval(this.timer);

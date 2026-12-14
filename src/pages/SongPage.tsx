@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   Guitar,
+  Hand,
   Piano,
   History,
   ListMusic,
@@ -60,6 +61,7 @@ import {
 import { liveSetlists, liveSongs, useStore } from '../store/useStore';
 import { mergeSongs, splitSongFiles } from '../services/mergeSongs';
 import { ExportSheet } from '../components/ExportSheet';
+import { TapTempoSheet } from '../components/TapTempo';
 import { newId, songFiles, type Song, type SongAttachment } from '../lib/model';
 import { Metronome, beatsPerBar, parseTempo } from '../lib/metronome';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -78,6 +80,8 @@ const MIN_FONT = 12;
 const MAX_FONT = 44;
 /** Minsta textstorlek när texten krymps för att låten ska rymmas i två spalter */
 const FIT_MIN_FONT = 14;
+/** Taktarter att välja mellan i visningsläget ('' = ingen angiven) */
+const TIME_OPTIONS = ['', '2/4', '3/4', '4/4', '5/4', '6/8', '7/8', '9/8', '12/8'];
 /** Kapot innan det stängdes av med ett tryck mitt på, per låt (och setlista), så länge appen är öppen */
 const capoBeforeOff = new Map<string, number>();
 
@@ -108,7 +112,7 @@ export function SongPage() {
     if (!stage && !setlist) setControlsHidden(false);
   }, [stage, setlist]);
   // Tonart, kapo och scrollfart visas hopfällda; ett tryck fäller ut minus och plus
-  const [openTool, setOpenTool] = useState<'transpose' | 'capo' | 'speed' | null>(null);
+  const [openTool, setOpenTool] = useState<'transpose' | 'capo' | 'speed' | 'tempo' | null>(null);
   const toolClosedAt = useRef(0);
   useEffect(() => setOpenTool(null), [id]);
   useEffect(() => {
@@ -416,6 +420,17 @@ export function SongPage() {
     setTicking(false);
   }, [id]);
   useEffect(() => () => metronome.current?.close(), []);
+  // Ändras tempot eller takten medan metronomen spelar hörs det direkt; utan tempo tystnar den
+  useEffect(() => {
+    const m = metronome.current;
+    if (!m?.running) return;
+    if (bpm) m.update(bpm, beats);
+    else {
+      m.stop();
+      setTicking(false);
+    }
+  }, [bpm, beats]);
+  const [tappingTempo, setTappingTempo] = useState(false);
 
   // Noterna i låten (de första, om det finns flera) kan spelas upp i vald tonart
   const notes = useMemo(() => {
@@ -682,6 +697,12 @@ export function SongPage() {
       setCapo(capoOff);
     }
   };
+  // Tempo och takt sparas i låten ({tempo} och {time}), som i editorn
+  const setTempo = (n: number | undefined) =>
+    void saveSong({ id: song.id, content: upsertDirective(song.content, 'tempo', n ? String(Math.max(20, Math.min(400, n))) : '') });
+  const setTime = (t: string) => void saveSong({ id: song.id, content: upsertDirective(song.content, 'time', t) });
+  const timeValue = parsed.meta.time?.trim() ?? '';
+  const tempoLabel = bpm ? `${bpm}${timeValue ? ` · ${timeValue}` : ''}` : timeValue;
   // Samma val för tonart och kapo; knappen visas vid båda så att det syns vad som gäller
   const scopeButton = setlistItem && (
     <button
@@ -997,20 +1018,42 @@ export function SongPage() {
             </div>
           )}
 
-          {bpm && (
-            <div className="tool-group" title={`Metronom, ${bpm} slag per minut${parsed.meta.time ? ` i ${parsed.meta.time}` : ''}`}>
+          {/* Tempo och takt: hopfällt en ikon, ett tryck fäller ut för att ändra */}
+          <div className={`tool-group${openTool === 'tempo' ? ' open' : ''}`} title="Tempo och takt">
+            {openTool === 'tempo' ? (
+              <>
+                <button className="btn icon" aria-label="Långsammare tempo" disabled={!!bpm && bpm <= 20} onClick={() => setTempo((bpm ?? 101) - 1)}>
+                  <Minus size={18} />
+                </button>
+                <span className="tool-value" aria-label="Slag per minut">
+                  {bpm ?? '–'}
+                </span>
+                <button className="btn icon" aria-label="Snabbare tempo" disabled={!!bpm && bpm >= 400} onClick={() => setTempo((bpm ?? 99) + 1)}>
+                  <Plus size={18} />
+                </button>
+                <select className="tool-select" aria-label="Takt" value={timeValue} onChange={(e) => setTime(e.target.value)}>
+                  {!TIME_OPTIONS.includes(timeValue) && <option value={timeValue}>{timeValue}</option>}
+                  {TIME_OPTIONS.map((t) => (
+                    <option key={t} value={t}>
+                      {t || 'Takt'}
+                    </option>
+                  ))}
+                </select>
+                <button className="btn icon" aria-label="Knacka tempot" title="Knacka i takt med låten" onClick={() => setTappingTempo(true)}>
+                  <Hand size={18} />
+                </button>
+              </>
+            ) : (
               <button
-                ref={metroRef}
-                className={`btn metro${ticking ? ' active' : ''}`}
-                aria-label={ticking ? 'Stoppa metronomen' : 'Starta metronomen'}
-                aria-pressed={ticking}
-                onClick={toggleMetronome}
+                className={`btn tool-pill${bpm ? ' set' : ''}`}
+                aria-label={bpm ? `Tempo ${bpm} slag per minut${timeValue ? `, takt ${timeValue}` : ''}` : 'Tempo och takt'}
+                onClick={() => setOpenTool('tempo')}
               >
-                <MetronomeIcon size={18} />
-                <span>{bpm}</span>
+                <MetronomeIcon size={16} />
+                {tempoLabel && <span>{tempoLabel}</span>}
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
           {isFile && (
             <div className="tool-group">
@@ -1244,9 +1287,33 @@ export function SongPage() {
           {scrolling ? <Pause size={24} /> : <Play size={24} />}
         </button>
         )}
+        {/* Lyssna på takten: intill play-knappen, blinkar i takt (starkare på första slaget) */}
+        {bpm && (
+          <button
+            ref={metroRef}
+            className={`metro-fab${ticking ? ' on' : ''}${paged ? ' alone' : ''}`}
+            aria-label={ticking ? 'Stoppa metronomen' : `Starta metronomen, ${bpm} slag per minut`}
+            aria-pressed={ticking}
+            title={`Metronom, ${bpm} slag per minut${timeValue ? ` i ${timeValue}` : ''}`}
+            onClick={toggleMetronome}
+          >
+            <MetronomeIcon size={22} />
+          </button>
+        )}
       </div>
 
       {setlistNav}
+
+      {tappingTempo && (
+        <TapTempoSheet
+          initial={bpm}
+          onClose={() => setTappingTempo(false)}
+          onDone={(n) => {
+            setTempo(n);
+            setTappingTempo(false);
+          }}
+        />
+      )}
 
       {chordSheet && <ChordSheet chord={chordSheet} instrument={settings.instrument} onClose={() => setChordSheet(null)} />}
 

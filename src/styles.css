@@ -2324,31 +2324,132 @@ textarea.note-text {
 
 /* --- Metronom --- */
 
-.btn.metro {
-  gap: 4px;
-  padding-left: 10px;
-  padding-right: 10px;
-  font-variant-numeric: tabular-nums;
+/* Rund knapp intill play-knappen: lyssna på takten */
+.metro-fab {
+  position: absolute;
+  right: calc(16px + 56px + 12px + var(--safe-right));
+  bottom: 20px;
+  z-index: 5;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-.btn.metro.tick {
+/* En sida i taget: ingen play-knapp, metronomen står ensam i hörnet */
+.metro-fab.alone {
+  right: calc(16px + var(--safe-right));
+}
+
+.metro-fab.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.metro-fab:active {
+  transform: scale(0.95);
+}
+
+.metro-fab.tick {
   animation: metro-tick 0.15s ease-out;
 }
 
-.btn.metro.tick-accent {
+.metro-fab.tick-accent {
   animation: metro-accent 0.2s ease-out;
 }
 
 @keyframes metro-tick {
   from {
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    box-shadow: 0 0 0 4px var(--accent-soft);
   }
 }
 
 @keyframes metro-accent {
   from {
-    box-shadow: 0 0 0 5px var(--accent);
-    transform: scale(1.06);
+    box-shadow: 0 0 0 7px var(--accent-soft);
+    transform: scale(1.1);
+  }
+}
+
+/* Taktart i verktygsraden */
+.tool-select {
+  min-height: 36px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: calc(14px * var(--ui));
+  font-weight: 600;
+  padding: 0 6px;
+  cursor: pointer;
+}
+
+/* Knacka tempot: en stor yta */
+.tap-pad {
+  position: relative;
+  width: 100%;
+  height: min(260px, 40vh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 2px dashed var(--accent);
+  border-radius: 18px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  cursor: pointer;
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tap-bpm {
+  font-size: calc(56px * var(--ui));
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tap-unit {
+  font-size: calc(13px * var(--ui));
+  font-weight: 600;
+}
+
+/* Ett tryck syns som en ring som växer ut */
+.tap-ring.on {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  animation: tap-ring 0.35s ease-out;
+  pointer-events: none;
+}
+
+@keyframes tap-ring {
+  from {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(5);
   }
 }
 
@@ -2399,9 +2500,6 @@ textarea.note-text {
   margin: -4px 0;
 }
 
-.btn.tap-tempo.tapping {
-  color: var(--accent-ink);
-}
 
 /* --- Två spalter (bred skärm i liggande läge) --- */
 

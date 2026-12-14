@@ -3,7 +3,8 @@ import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-route
 import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Hand, Image as ImageIcon, Minus, Plus, Wand2 } from 'lucide-react';
 import { abcNoteRanges, abcPitches, abcRanges, abcSourcePos, hasAbc, moveAbcPitch, transposeAbcSource } from '../lib/abc';
 import { formatKey, parseKey } from '../lib/chords';
-import { TAP_RESET_MS, tapTempo } from '../lib/metronome';
+import { parseTempo } from '../lib/metronome';
+import { TapTempoSheet } from '../components/TapTempo';
 import { SongRenderer } from '../components/SongRenderer';
 import { TagInput } from '../components/TagInput';
 import { Header, Segmented, toast } from '../components/ui';
@@ -479,7 +480,7 @@ export function EditorPage() {
               <div className="field">
                 <span className="field-label-row">
                   Tempo
-                  <TapTempoButton onTempo={(bpm) => setMeta('tempo', String(bpm))} />
+                  <TapTempoButton current={parseTempo(meta.tempo)} onTempo={(bpm) => setMeta('tempo', String(bpm))} />
                 </span>
                 <DirectiveInput inputMode="numeric" value={meta.tempo ?? ''} onChange={(v) => setMeta('tempo', v)} />
               </div>
@@ -531,32 +532,31 @@ export function EditorPage() {
   );
 }
 
-/** Knacka i takt: tempot räknas fram och fylls i medan man knackar. */
-function TapTempoButton({ onTempo }: { onTempo: (bpm: number) => void }) {
-  const taps = useRef<number[]>([]);
-  const [tapping, setTapping] = useState(false);
-  const idle = useRef(0);
-  useEffect(() => () => window.clearTimeout(idle.current), []);
-  const tap = () => {
-    const now = performance.now();
-    const last = taps.current[taps.current.length - 1];
-    taps.current = last !== undefined && now - last > TAP_RESET_MS ? [now] : [...taps.current, now];
-    setTapping(true);
-    window.clearTimeout(idle.current);
-    idle.current = window.setTimeout(() => setTapping(false), TAP_RESET_MS);
-    const bpm = tapTempo(taps.current);
-    if (bpm) onTempo(bpm);
-  };
+/** Öppnar en stor yta att knacka tempot på. */
+function TapTempoButton({ current, onTempo }: { current?: number; onTempo: (bpm: number) => void }) {
+  const [open, setOpen] = useState(false);
   return (
-    <button
-      type="button"
-      className={`btn ghost tap-tempo${tapping ? ' tapping' : ''}`}
-      aria-label="Knacka tempot"
-      title="Knacka i takt med låten, så fylls tempot i"
-      onClick={tap}
-    >
-      <Hand size={16} />
-    </button>
+    <>
+      <button
+        type="button"
+        className="btn ghost tap-tempo"
+        aria-label="Knacka tempot"
+        title="Knacka i takt med låten, så fylls tempot i"
+        onClick={() => setOpen(true)}
+      >
+        <Hand size={16} />
+      </button>
+      {open && (
+        <TapTempoSheet
+          initial={current}
+          onClose={() => setOpen(false)}
+          onDone={(bpm) => {
+            onTempo(bpm);
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 }
 
