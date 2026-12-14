@@ -14,7 +14,7 @@ import { decodeText, isChordProFileName, looksLikeChordPro, textToChordPro, titl
 import { keepOcrWord, ocrToChordPro, type OcrPage } from './ocrLayout';
 import { getPianoChord, normalizeSuffix } from './chordShapes';
 import { mergeRecords, restoreMerge } from './merge';
-import { anchorAt, anchorToPx, clampNoteCenter, hitStroke, mergeAnnotations, strokeFromPx, strokeToPx } from './annotations';
+import { addRowFractions, anchorAt, anchorToPx, clampNoteCenter, hitStroke, mergeAnnotations, strokeFromPx, strokeToPx } from './annotations';
 import { buildChordProExport, buildPdfExport, buildSongFiles, buildTextExport, mailBody, mailSubject } from '../services/setlistExport';
 import { isValidEmail } from '../services/mail';
 import { NO_CATEGORY, filterSongs, groupLetter, keyId, keyIdLabel, keysInLibrary, songKey, sortSongs } from './search';
@@ -389,6 +389,21 @@ describe('anteckningar', () => {
     const last = anchorAt(wrap20, 300, 150);
     expect(last.fy).toBeUndefined();
     expect(anchorToPx({ tops: [0, 60, 195, 240], fontPx: 30 }, last).y).toBe(270);
+  });
+
+  it('ger äldre anteckningar fästet utifrån var de sitter nu', () => {
+    const wrap20 = { tops: [0, 40, 100, 130], fontPx: 20 };
+    const note = (id: string, line: number, dy: number) => ({ id, anchor: { line, dx: 15, dy }, w: 1, h: 1, rotation: 0, text: '', fontSize: 1, color: 'yellow' as const });
+    const old = { strokes: [{ id: 's', anchor: { line: 1, dx: 1, dy: 0.5 }, points: [0, 0, 2, 0], color: 'red' as const, width: 0.1 }], notes: [note('a', 1, 2.25), note('b', 3, 1)] };
+    const next = addRowFractions(old, wrap20)!;
+    expect(next.notes[0].anchor).toEqual({ line: 1, dx: 15, dy: 2.25, fy: 0.75 });
+    expect(next.strokes[0].anchor.fy).toBeCloseTo(1 / 6);
+    // Sista raden har ingen nästa rad och lämnas som den är
+    expect(next.notes[1].anchor.fy).toBeUndefined();
+    // Samma plats som förut i den storlek den räknades i
+    expect(anchorToPx(wrap20, next.notes[0].anchor)).toEqual(anchorToPx(wrap20, old.notes[0].anchor));
+    // Redan uppdaterade: inget att göra
+    expect(addRowFractions(next, wrap20)).toBeNull();
   });
 
   it('två lager: låtens och setlistans egna ovanpå', () => {

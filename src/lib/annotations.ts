@@ -136,6 +136,30 @@ function bandOf(m: LineMetrics, line: number): number | undefined {
   return undefined;
 }
 
+/**
+ * Ger äldre anteckningar (utan fy) en fy utifrån var de sitter just nu, så att de därefter
+ * stannar vid sin rad när raden bryts om annorlunda. Raden behålls, så streckens punkter
+ * gäller som förut. Ger null om inget behövde ändras.
+ */
+export function addRowFractions(a: Annotations, m: LineMetrics): Annotations | null {
+  let changed = false;
+  const fix = (anchor: Anchor): Anchor => {
+    if (anchor.fy !== undefined) return anchor;
+    const line = Math.min(anchor.line, m.tops.length - 1);
+    const band = bandOf(m, line);
+    const off = anchor.dy * lineUnit(m, anchor.line);
+    if (!band || off < 0 || off >= band) return anchor;
+    changed = true;
+    return { ...anchor, fy: off / band };
+  };
+  const next = {
+    ...a,
+    strokes: a.strokes.map((s) => ({ ...s, anchor: fix(s.anchor) })),
+    notes: a.notes.map((n) => ({ ...n, anchor: fix(n.anchor) })),
+  };
+  return changed ? next : null;
+}
+
 /** Ankarets position i px relativt låten. */
 export function anchorToPx(m: LineMetrics, a: Anchor): { x: number; y: number } {
   const line = Math.min(a.line, m.tops.length - 1);

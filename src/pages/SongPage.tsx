@@ -72,7 +72,7 @@ import { AttachmentView, NO_ZOOM, clampZoom, useFilePages, zoomAround, type Page
 import { fileToAttachment } from '../services/fileImport';
 import { isCue, itemPath, itemTitle, itemTranspose, liveItems, songCount, withItemCapo } from '../lib/setlist';
 import { useAnnotationGestures, type AnnotTool } from '../hooks/useAnnotationGestures';
-import { EMPTY_ANNOTATIONS, INK_WIDTHS, hasAnnotations, mergeAnnotations, type Annotations, type InkColor, type StickyNote } from '../lib/annotations';
+import { EMPTY_ANNOTATIONS, INK_WIDTHS, addRowFractions, hasAnnotations, mergeAnnotations, type Annotations, type InkColor, type StickyNote } from '../lib/annotations';
 import { lastPlayed, songHistory, todayIso } from '../lib/history';
 import { askSubtitleArtist, subtitleToArtist } from '../lib/subtitleArtist';
 import { formatDate } from './SetlistsPage';
@@ -303,6 +303,23 @@ export function SongPage() {
     },
     [layer, id, setlist, setlistItem, updateSongPrefs, saveSetlist],
   );
+
+  // Äldre anteckningar får fästet som håller dem vid sin rad i alla textstorlekar, räknat
+  // från var de sitter nu. Väntar tills måtten har stått still en stund (typsnitt, noter).
+  const upgradeRef = useRef({ song, setlist, setlistItem, busy: false });
+  upgradeRef.current = { song, setlist, setlistItem, busy: annotating || !!draft || !!pastNotes };
+  useEffect(() => {
+    if (!lineMetrics || song?.attachment) return;
+    const t = setTimeout(() => {
+      const { song: s, setlist: sl, setlistItem: it, busy } = upgradeRef.current;
+      if (!s || busy) return;
+      const songNext = s.annotations && addRowFractions(s.annotations, lineMetrics);
+      if (songNext) void updateSongPrefs(s.id, { annotations: songNext });
+      const ownNext = sl && it?.ownAnnotations && addRowFractions(it.ownAnnotations, lineMetrics);
+      if (sl && it && ownNext) void saveSetlist({ ...sl, items: sl.items.map((x) => (x.id === it.id ? { ...x, ownAnnotations: ownNext } : x)) });
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [lineMetrics, song?.attachment, updateSongPrefs, saveSetlist]);
 
   const updateAnnotations = useCallback(
     (next: Annotations, commit: boolean) => {
