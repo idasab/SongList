@@ -703,7 +703,8 @@ export function SongPage() {
   const setTime = (t: string) => void saveSong({ id: song.id, content: upsertDirective(song.content, 'time', t) });
   // Utan angiven takt gäller 4/4 (metronomen räknar då fyra slag per takt)
   const timeValue = parsed.meta.time?.trim() || '4/4';
-  const tempoLabel = bpm ? `${bpm} · ${timeValue}` : parsed.meta.time?.trim() ?? '';
+  // Utan tempo visas bara ikonen (takten 4/4 är ändå förvald i valet)
+  const tempoLabel = bpm ? `${bpm} · ${timeValue}` : '';
   // Samma val för tonart och kapo; knappen visas vid båda så att det syns vad som gäller
   const scopeButton = setlistItem && (
     <button
