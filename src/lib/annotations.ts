@@ -11,6 +11,13 @@ export interface Anchor {
   dx: number;
   /** Avstånd från radens överkant, i em */
   dy: number;
+  /**
+   * Var mellan radens överkant (0) och nästa rads överkant (1) anteckningen sitter. Används
+   * före dy när det finns en nästa rad, så att anteckningen stannar vid sin rad även när
+   * raden bryts om på fler eller färre rader i en annan textstorlek. Saknas på äldre
+   * anteckningar och nedanför sista raden.
+   */
+  fy?: number;
 }
 
 export type InkColor = 'ink' | 'red' | 'blue' | 'green';
@@ -107,14 +114,35 @@ export function anchorAt(m: LineMetrics, x: number, y: number): Anchor {
   if (line < 0) line = 0;
   const top = m.tops[line] ?? 0;
   const u = lineUnit(m, line);
-  return { line, dx: (x - leftOf(m, line)) / u, dy: (y - top) / u };
+  const anchor: Anchor = { line, dx: (x - leftOf(m, line)) / u, dy: (y - top) / u };
+  const band = bandOf(m, line);
+  if (band && y >= top && y < top + band) anchor.fy = (y - top) / band;
+  return anchor;
+}
+
+/**
+ * Avståndet i px från radens överkant till nästa rad i samma spalt, eller undefined om
+ * raden är sist i sin spalt.
+ */
+function bandOf(m: LineMetrics, line: number): number | undefined {
+  const top = m.tops[line];
+  if (top === undefined || Number.isNaN(top)) return undefined;
+  const col = leftOf(m, line);
+  for (let j = line + 1; j < m.tops.length; j++) {
+    const t = m.tops[j];
+    if (t === undefined || Number.isNaN(t) || leftOf(m, j) !== col) continue;
+    if (t > top) return t - top;
+  }
+  return undefined;
 }
 
 /** Ankarets position i px relativt låten. */
 export function anchorToPx(m: LineMetrics, a: Anchor): { x: number; y: number } {
-  const top = m.tops[Math.min(a.line, m.tops.length - 1)] ?? 0;
+  const line = Math.min(a.line, m.tops.length - 1);
+  const top = m.tops[line] ?? 0;
   const u = lineUnit(m, a.line);
-  return { x: leftOf(m, a.line) + a.dx * u, y: top + a.dy * u };
+  const band = a.fy !== undefined ? bandOf(m, line) : undefined;
+  return { x: leftOf(m, a.line) + a.dx * u, y: band ? top + a.fy! * band : top + a.dy * u };
 }
 
 /** Skapar ett streck av punkter i px. */

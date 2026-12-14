@@ -368,7 +368,7 @@ describe('anteckningar', () => {
 
   it('fäster en punkt vid raden ovanför och mäter i em', () => {
     const a = anchorAt(m20, 50, 80);
-    expect(a).toEqual({ line: 2, dx: 2.5, dy: 0.5 });
+    expect(a).toMatchObject({ line: 2, dx: 2.5, dy: 0.5 });
     expect(anchorToPx(m20, a)).toEqual({ x: 50, y: 80 });
   });
 
@@ -376,6 +376,19 @@ describe('anteckningar', () => {
     const a = anchorAt(m20, 50, 80);
     // Samma rad, 1,5 gånger större text
     expect(anchorToPx(m30, a)).toEqual({ x: 75, y: 120 });
+  });
+
+  it('stannar vid sin rad när en rad bryts om på fler eller färre rader', () => {
+    // Rad 1 är två rader hög i 20 px (40–100), en rad i 14 px (28–49) och tre i 30 px (60–195)
+    const wrap20 = { tops: [0, 40, 100, 130], fontPx: 20 };
+    const a = anchorAt(wrap20, 300, 85);
+    expect(a.line).toBe(1);
+    expect(anchorToPx({ tops: [0, 28, 49, 70], fontPx: 14 }, a).y).toBeCloseTo(43.75);
+    expect(anchorToPx({ tops: [0, 60, 195, 240], fontPx: 30 }, a).y).toBeCloseTo(161.25);
+    // Nedanför sista raden finns ingen nästa rad: mäts i em som förut
+    const last = anchorAt(wrap20, 300, 150);
+    expect(last.fy).toBeUndefined();
+    expect(anchorToPx({ tops: [0, 60, 195, 240], fontPx: 30 }, last).y).toBe(270);
   });
 
   it('två lager: låtens och setlistans egna ovanpå', () => {
