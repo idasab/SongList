@@ -152,7 +152,7 @@ export class Metronome {
     src.buffer = this.noise;
     const band = ctx.createBiquadFilter();
     band.type = 'bandpass';
-    band.frequency.value = accent ? 3000 : 2000;
+    band.frequency.value = accent ? 1800 : 1200;
     band.Q.value = 1.2;
     const tick = ctx.createGain();
     tick.gain.setValueAtTime(0.0001, at);
@@ -164,7 +164,7 @@ export class Metronome {
 
     const body = ctx.createOscillator();
     body.type = 'triangle';
-    body.frequency.value = accent ? 1100 : 800;
+    body.frequency.value = accent ? 650 : 480;
     const thud = ctx.createGain();
     thud.gain.setValueAtTime(0.0001, at);
     thud.gain.exponentialRampToValueAtTime(level * 0.35, at + 0.001);
