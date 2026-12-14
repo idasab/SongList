@@ -24,7 +24,7 @@ import {
   Metronome as MetronomeIcon,
   MoreHorizontal,
   Music,
-  PenLine,
+  Brush,
   Pause,
   Pencil,
   Scissors,
@@ -1113,7 +1113,7 @@ export function SongPage() {
               </>
             )}
             <button className="btn icon" aria-label="Anteckna" title="Anteckna och rita" onClick={startAnnotating}>
-              <PenLine size={18} />
+              <Brush size={18} />
             </button>
             {/* Bara när det finns något att visa eller dölja (gäller alla låtar) */}
             {hasAnnotations(mergeAnnotations(song.annotations, setlistItem?.ownAnnotations)) && (
@@ -1677,7 +1677,7 @@ function HistorySheet({
                   </button>
                   {hasAnnotations(h.item.annotations) && (
                     <button className="btn small" onClick={() => onShowNotes(h.item.annotations!, label(h))}>
-                      <PenLine size={15} /> Anteckningar
+                      <Brush size={15} /> Anteckningar
                     </button>
                   )}
                 </div>

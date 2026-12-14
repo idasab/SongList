@@ -1,6 +1,6 @@
 // Pekgester i anteckningsläget: rita, sudda, scrolla och hantera post-it-lappar.
 //
-// - Ett finger/penna ritar (Penna), suddar (Sudd), placerar en lapp (Lapp) eller scrollar (Flytta).
+// - Ett finger/penna ritar (Pensel), suddar (Sudd), placerar en lapp (Lapp) eller scrollar (Flytta).
 // - Två fingrar scrollar alltid. Har en Apple Pencil använts ritar bara pennan; fingret scrollar.
 // - På en lapp: ett finger flyttar, två fingrar flyttar, snurrar gradlöst och ändrar storlek.
 //   Handtagen på en vald lapp snurrar eller ändrar storlek med ett finger eller mus.

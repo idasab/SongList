@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Check, Eraser, Hand, PenLine, StickyNote as NoteIcon, Trash, Type, Undo2 } from 'lucide-react';
+import { Check, Eraser, Hand, Brush, StickyNote as NoteIcon, Trash, Type, Undo2 } from 'lucide-react';
 import {
   INK_COLORS,
   INK_WIDTHS,
@@ -14,7 +14,7 @@ import type { AnnotTool } from '../hooks/useAnnotationGestures';
 
 const TOOLS: { value: AnnotTool; label: string; Icon: typeof Hand }[] = [
   { value: 'move', label: 'Flytta och scrolla', Icon: Hand },
-  { value: 'pen', label: 'Penna', Icon: PenLine },
+  { value: 'pen', label: 'Pensel', Icon: Brush },
   { value: 'eraser', label: 'Sudd', Icon: Eraser },
   { value: 'note', label: 'Ny lapp', Icon: NoteIcon },
 ];
@@ -113,12 +113,12 @@ export function AnnotationToolbar(props: {
       ) : (
         (props.tool === 'pen' || props.tool === 'eraser') && (
           <>
-            <div className="tool-group" title="Pennans färg">
+            <div className="tool-group" title="Penselns färg">
               {(Object.keys(INK_COLORS) as InkColor[]).map((c) => (
                 <button
                   key={c}
                   className={`btn icon swatch-btn${props.inkColor === c ? ' active' : ''}`}
-                  aria-label={`${INK_NAMES[c]} penna`}
+                  aria-label={`${INK_NAMES[c]} pensel`}
                   onClick={() => {
                     props.setInkColor(c);
                     props.setTool('pen');
@@ -128,12 +128,12 @@ export function AnnotationToolbar(props: {
                 </button>
               ))}
             </div>
-            <div className="tool-group" title="Pennans tjocklek">
+            <div className="tool-group" title="Penselns tjocklek">
               {INK_WIDTHS.map((w, i) => (
                 <button
                   key={w}
                   className={`btn icon swatch-btn${props.inkWidth === w ? ' active' : ''}`}
-                  aria-label={`${WIDTH_NAMES[i]} penna`}
+                  aria-label={`${WIDTH_NAMES[i]} pensel`}
                   onClick={() => {
                     props.setInkWidth(w);
                     props.setTool('pen');
