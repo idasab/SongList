@@ -24,15 +24,15 @@ describe('metronom', () => {
 });
 
 describe('knacka tempo', () => {
-  it('medelvärdet av de senaste mellanrummen', () => {
+  it('medelvärdet av de fyra senaste knackningarna, minst fyra', () => {
     expect(tapTempo([0])).toBeUndefined();
-    expect(tapTempo([0, 500])).toBe(120);
+    expect(tapTempo([0, 500])).toBeUndefined();
+    expect(tapTempo([0, 500, 1000])).toBeUndefined();
+    expect(tapTempo([0, 500, 1000, 1500])).toBe(120);
     // Ett ojämnt slag jämnas ut
-    expect(tapTempo([0, 600, 1250, 1875, 2500])).toBe(96);
-    // Bara de senaste åtta mellanrummen räknas
-    const slow = [0, 1000, 2000];
-    const fast = Array.from({ length: 9 }, (_, i) => 3000 + i * 500);
-    expect(tapTempo([...slow, ...fast])).toBe(120);
-    expect(tapTempo([0, 10])).toBeUndefined();
+    expect(tapTempo([0, 600, 1250, 1875])).toBe(96);
+    // Bara de fyra senaste räknas
+    expect(tapTempo([0, 1000, 2000, 3000, 3500, 4000, 4500])).toBe(120);
+    expect(tapTempo([0, 10, 20, 30])).toBeUndefined();
   });
 });

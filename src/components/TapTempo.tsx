@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Hand } from 'lucide-react';
 import { Sheet } from './ui';
-import { TAP_RESET_MS, tapTempo } from '../lib/metronome';
+import { TAP_COUNT, TAP_RESET_MS, tapTempo } from '../lib/metronome';
 
 /**
  * Knacka fram tempot på en stor yta. Tempot visas medan man knackar och sparas med "Använd".
@@ -69,13 +69,18 @@ export function TapTempoSheet({ initial, onDone, onClose }: { initial?: number; 
         <Hand size={28} />
         <span className="tap-bpm">{shown ?? '–'}</span>
         <span className="tap-unit">slag per minut</span>
+        <span className="tap-dots" aria-hidden="true">
+          {Array.from({ length: TAP_COUNT }, (_, i) => (
+            <span key={i} className={i < Math.min(count, TAP_COUNT) ? 'on' : ''} />
+          ))}
+        </span>
       </button>
       <p className="muted small-text" style={{ marginBottom: 0 }}>
-        {count === 1
-          ? 'Fortsätt knacka i takt med låten.'
+        {count > 0 && count < TAP_COUNT
+          ? `Knacka ${TAP_COUNT - count === 1 ? 'en gång' : `${TAP_COUNT - count} gånger`} till.`
           : bpm
-            ? 'Knacka några slag till för ett säkrare tempo. Efter en paus på två sekunder börjar räkningen om.'
-            : 'Knacka på ytan i takt med låten, minst två gånger.'}
+            ? 'Tempot räknas från de fyra senaste knackningarna. Efter en paus på två sekunder börjar räkningen om.'
+            : 'Knacka på ytan i takt med låten, minst fyra gånger.'}
       </p>
     </Sheet>
   );

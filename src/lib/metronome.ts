@@ -17,13 +17,16 @@ export function beatsPerBar(time: string | undefined): number {
 /** Längsta paus mellan två knackningar (ms) innan räkningen börjar om. */
 export const TAP_RESET_MS = 2000;
 
+/** Så många knackningar tempot räknas från (och som minst behövs). */
+export const TAP_COUNT = 4;
+
 /**
- * Tempot från knackningar (tidpunkter i ms): medelvärdet av de senaste åtta mellanrummen,
- * avrundat till helt slag per minut. Minst två knackningar behövs.
+ * Tempot från knackningar (tidpunkter i ms): medelvärdet av mellanrummen mellan de fyra senaste
+ * knackningarna, avrundat till helt slag per minut. Minst fyra knackningar behövs.
  */
 export function tapTempo(times: number[]): number | undefined {
-  const recent = times.slice(-9);
-  if (recent.length < 2) return undefined;
+  const recent = times.slice(-TAP_COUNT);
+  if (recent.length < TAP_COUNT) return undefined;
   const avg = (recent[recent.length - 1] - recent[0]) / (recent.length - 1);
   const bpm = Math.round(60000 / avg);
   return bpm >= 20 && bpm <= 400 ? bpm : undefined;

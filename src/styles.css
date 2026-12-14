@@ -2428,6 +2428,24 @@ textarea.note-text {
   font-weight: 600;
 }
 
+/* Fyra prickar som fylls i med knackningarna */
+.tap-dots {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.tap-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+}
+
+.tap-dots span.on {
+  background: var(--accent);
+}
+
 /* Ett tryck syns som en ring som växer ut */
 .tap-ring.on {
   position: absolute;
