@@ -130,16 +130,47 @@ export class Metronome {
     this.raf = requestAnimationFrame(this.show);
   };
 
+  /** Kort brus som klicken görs av (skapas en gång) */
+  private noise: AudioBuffer | null = null;
+
+  /**
+   * Ett torrt tick, som en träkloss: ett mycket kort brus genom ett filter, med en kort dov ton
+   * under som ger lite kropp. Klingar inte ut som en ren ton (det plingar). Betoningen är ljusare
+   * och lite starkare.
+   */
   private click(at: number, accent: boolean) {
     const ctx = this.ctx!;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.value = accent ? 1600 : 1000;
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.exponentialRampToValueAtTime(accent ? 1 : 0.6, at + 0.002);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(at);
-    osc.stop(at + 0.06);
+    if (!this.noise) {
+      const len = Math.ceil(ctx.sampleRate * 0.04);
+      this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = this.noise.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const level = accent ? 0.9 : 0.7;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = accent ? 3000 : 2000;
+    band.Q.value = 1.2;
+    const tick = ctx.createGain();
+    tick.gain.setValueAtTime(0.0001, at);
+    tick.gain.exponentialRampToValueAtTime(level * 1.8, at + 0.001);
+    tick.gain.exponentialRampToValueAtTime(0.0001, at + 0.025);
+    src.connect(band).connect(tick).connect(ctx.destination);
+    src.start(at);
+    src.stop(at + 0.03);
+
+    const body = ctx.createOscillator();
+    body.type = 'triangle';
+    body.frequency.value = accent ? 1100 : 800;
+    const thud = ctx.createGain();
+    thud.gain.setValueAtTime(0.0001, at);
+    thud.gain.exponentialRampToValueAtTime(level * 0.35, at + 0.001);
+    thud.gain.exponentialRampToValueAtTime(0.0001, at + 0.015);
+    body.connect(thud).connect(ctx.destination);
+    body.start(at);
+    body.stop(at + 0.02);
   }
 }
