@@ -25,7 +25,7 @@ const MAIL_MESSAGES: Record<MailOutcome, string> = {
 };
 
 /** Webben: färdiga filer som väntar på ett nytt tryck (Safari delar bara direkt från ett tryck) */
-type Prepared = { kind: 'mail'; req: MailRequest } | { kind: 'files'; files: ExportFile[] };
+type Prepared = { kind: 'mail'; req: MailRequest } | { kind: 'files'; files: ExportFile[]; title?: string };
 
 /** Vad som exporteras: en setlista, låtar som valts i biblioteket eller en enda låt */
 export type ExportSource = 'setlist' | 'songs' | 'song';
@@ -85,14 +85,16 @@ export function ExportSheet({ setlist, source = 'setlist', onClose }: { setlist:
       // Så att en ändrad setlista som skickas tillbaka kan jämföras med det som skickades
       if (format === 'songlist' && !selection) await rememberSent(setlist.id);
       if (mode === 'file') {
+        // SongList-filen delas med setlistans namn som titel (ämnet i Mail), inte filnamnet
+        const title = format === 'songlist' ? mailSubject(setlist, format) : undefined;
         // Webben: delningsmenyn kräver ett nytt tryck; går det inte laddas filerna ner
-        if (!isNative && canShareFiles(files)) return setPrepared({ kind: 'files', files });
-        await saveFiles(files);
+        if (!isNative && canShareFiles(files)) return setPrepared({ kind: 'files', files, title });
+        await saveFiles(files, title);
         onClose();
         return;
       }
       void updateSettings({ recentEmails: rememberEmails(recentEmails, to) });
-      const req: MailRequest = { to, subject: mailSubject(setlist), body: mailBody(setlist, songs, notation, format, combined), files };
+      const req: MailRequest = { to, subject: mailSubject(setlist, format), body: mailBody(setlist, songs, notation, format, combined), files };
       if (canComposeNatively()) finish(await composeNativeMail(req));
       else setPrepared({ kind: 'mail', req });
     } catch (e) {
@@ -112,7 +114,7 @@ export function ExportSheet({ setlist, source = 'setlist', onClose }: { setlist:
 
   // Webben, steg 2: dela filerna med ett eget tryck
   if (prepared?.kind === 'files') {
-    const { files } = prepared;
+    const { files, title } = prepared;
     return (
       <Sheet
         title="Filerna är klara"
@@ -131,7 +133,7 @@ export function ExportSheet({ setlist, source = 'setlist', onClose }: { setlist:
               : `${files.length} filer, en för varje låt.`}
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <button className="btn primary" onClick={() => webAction(async () => ((await shareFilesInBrowser(files)) ? 'shared' : 'cancelled'))}>
+          <button className="btn primary" onClick={() => webAction(async () => ((await shareFilesInBrowser(files, { title })) ? 'shared' : 'cancelled'))}>
             Dela
           </button>
           <button

@@ -58,8 +58,11 @@ export interface FileToSave {
   blob: Blob;
 }
 
-/** Sparar eller delar flera filer: delningsmenyn med alla filerna på iOS, en nedladdning per fil på webben. */
-export async function saveFiles(files: FileToSave[]): Promise<void> {
+/**
+ * Sparar eller delar flera filer: delningsmenyn med alla filerna på iOS, en nedladdning per fil på
+ * webben. Titeln blir ämnet när filerna delas till Mail (annars filnamnet).
+ */
+export async function saveFiles(files: FileToSave[], title?: string): Promise<void> {
   if (isNative) {
     const uris: string[] = [];
     for (const f of files) {
@@ -71,7 +74,7 @@ export async function saveFiles(files: FileToSave[]): Promise<void> {
       });
       uris.push(uri);
     }
-    await Share.share({ title: files.length === 1 ? files[0].name : `${files.length} filer`, files: uris });
+    await Share.share({ title: title ?? (files.length === 1 ? files[0].name : `${files.length} filer`), files: uris });
     return;
   }
   for (const f of files) {

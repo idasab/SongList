@@ -888,9 +888,9 @@ function textBlob(text: string): Blob {
   return new Blob([text], { type: 'text/plain;charset=utf-8' });
 }
 
-/** Mejlets ämne är setlistans namn. */
-export function mailSubject(setlist: Setlist): string {
-  return setlist.name;
+/** Mejlets ämne: setlistans namn, för en SongList-fil med vad det är framför. */
+export function mailSubject(setlist: Setlist, format?: SetlistExportFormat): string {
+  return format === 'songlist' ? `Songlist Setlist: ${setlist.name}` : setlist.name;
 }
 
 /** Mejlets text: hela setlistan med titel och artist. */
