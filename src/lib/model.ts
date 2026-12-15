@@ -86,8 +86,28 @@ export interface SetlistItem {
   playedAt?: number;
 }
 
+/**
+ * En setlista som delats som SongList-fil: kopplingen som gör att en ny fil från samma
+ * setlista uppdaterar den i stället för att bli en ny. Finns hos både avsändare och mottagare.
+ */
+export interface SetlistShare {
+  /** Samma hos alla som delar setlistan */
+  id: string;
+  /**
+   * Låtarna: nyckeln som låten har i filen → låtens id här, och en kontrollsumma av låtens
+   * innehåll när den senast skickades eller togs emot (för att se vem som har ändrat den).
+   */
+  songs: Record<string, { songId: string; base: string }>;
+  /** Kontrollsumma av setlistans ordning när den senast skickades eller togs emot */
+  base?: string;
+  /** När den senast mottagna filen skickades (ms) */
+  receivedAt?: number;
+}
+
 export interface Setlist extends SyncRecord {
   name: string;
+  /** Delad som SongList-fil */
+  share?: SetlistShare;
   /** Mapp som setlistan ligger i */
   folderId?: string;
   date?: string;
@@ -216,6 +236,10 @@ function validAnnotations(a: Annotations | undefined): Annotations | undefined {
   return a && Array.isArray(a.strokes) && Array.isArray(a.notes) ? a : undefined;
 }
 
+function validShare(s: SetlistShare | undefined): SetlistShare | undefined {
+  return s && typeof s === 'object' && typeof s.id === 'string' && s.songs && typeof s.songs === 'object' ? s : undefined;
+}
+
 // En bifogad fil behålls så länge innehållet (eller en hänvisning till det) finns
 function validAttachment(a: SongAttachment | undefined): SongAttachment | undefined {
   return a && (typeof a.dataUrl === 'string' || typeof a.file === 'string')
@@ -259,6 +283,7 @@ export function sanitizeLibrary<T extends LibraryData>(data: T): T {
               ownAnnotations: validAnnotations(it.ownAnnotations),
             }))
         : [],
+      share: validShare(sl.share),
     })),
     categories: data.categories.filter(isRecord).map((c) => ({ ...c, name: typeof c.name === 'string' ? c.name : '' })),
     folders: data.folders.filter(isRecord).map((f) => ({ ...f, name: typeof f.name === 'string' ? f.name : '' })),

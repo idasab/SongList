@@ -2,6 +2,10 @@
 // som öppnas i appen. Låtar som mottagaren redan har (samma låt eller likadant innehåll)
 // används som de är; övriga läggs till. Anteckningar följer med om avsändaren väljer det och
 // blir då setlistans egna hos mottagaren (låtens egna anteckningar rörs inte). Kategorier följer inte med.
+//
+// Filen har setlistans delnings-id och när den skickades. Låtarna har en nyckel som är densamma
+// hos alla som delar setlistan (den första avsändarens id för låten), så att en ny fil från samma
+// setlista kan uppdatera den (se setlistShareUpdate.ts), åt båda hållen.
 
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
@@ -18,7 +22,7 @@ import { liveSongs, useStore } from '../store/useStore';
 export const SHARE_EXTENSION = '.songlist';
 const FORMAT = 'songlist-setlist';
 
-interface SharedSong {
+export interface SharedSong {
   id: string;
   title: string;
   artist: string;
@@ -33,6 +37,10 @@ export interface SharedSetlist {
   format: typeof FORMAT;
   version: 1;
   setlist: {
+    /** Samma hos alla som delar setlistan; saknas i filer från äldre versioner */
+    shareId?: string;
+    /** När filen skapades (ms) */
+    sentAt?: number;
     name: string;
     date?: string;
     notes?: string;
@@ -41,30 +49,44 @@ export interface SharedSetlist {
   songs: SharedSong[];
 }
 
+/** Låtens nyckel i en delad fil: den som låten fick när den togs emot, annars låtens id. */
+export function shareKeys(setlist: Setlist): (songId: string) => string {
+  const keys = new Map(Object.entries(setlist.share?.songs ?? {}).map(([key, v]) => [v.songId, key]));
+  return (songId) => keys.get(songId) ?? songId;
+}
+
 /**
  * Setlistan med de låtar den innehåller. Med anteckningar följer låtens anteckningar och
  * setlistans egna med, tillsammans, för varje låt i setlistan.
  */
-export function buildSharedSetlist(setlist: Setlist, songs: Record<string, Song>, withAnnotations = false): SharedSetlist {
+export function buildSharedSetlist(
+  setlist: Setlist,
+  songs: Record<string, Song>,
+  withAnnotations = false,
+  keyOf: (songId: string) => string = shareKeys(setlist),
+  sentAt = Date.now(),
+): SharedSetlist {
   const items = setlist.items.filter((it) => isCue(it) || (songs[it.songId] && !songs[it.songId].deletedAt));
   const ids = [...new Set(items.filter((it) => !isCue(it)).map((it) => it.songId))];
   return {
     format: FORMAT,
     version: 1,
     setlist: {
+      shareId: setlist.share?.id ?? setlist.id,
+      sentAt,
       name: setlist.name,
       date: setlist.date,
       notes: setlist.notes,
       items: items.map((it) => {
         if (isCue(it)) return { songId: '', cue: it.cue };
         const notes = withAnnotations ? mergeAnnotations(songs[it.songId].annotations, it.ownAnnotations) : undefined;
-        return { songId: it.songId, transpose: it.transpose, capo: it.capo, ...(hasAnnotations(notes) ? { annotations: notes } : {}) };
+        return { songId: keyOf(it.songId), transpose: it.transpose, capo: it.capo, ...(hasAnnotations(notes) ? { annotations: notes } : {}) };
       }),
     },
     songs: ids.map((id) => {
       const s = songs[id];
       return {
-        id: s.id,
+        id: keyOf(s.id),
         title: s.title,
         artist: s.artist,
         content: s.content,
@@ -100,6 +122,8 @@ export function parseSharedSetlist(text: string): SharedSetlist | null {
     format: FORMAT,
     version: 1,
     setlist: {
+      shareId: typeof d.setlist.shareId === 'string' && d.setlist.shareId ? d.setlist.shareId : undefined,
+      sentAt: typeof d.setlist.sentAt === 'number' && Number.isFinite(d.setlist.sentAt) ? d.setlist.sentAt : undefined,
       name: d.setlist.name,
       date: typeof d.setlist.date === 'string' ? d.setlist.date : undefined,
       notes: typeof d.setlist.notes === 'string' ? d.setlist.notes : undefined,
@@ -151,7 +175,7 @@ const validFile = (a: unknown): a is SongAttachment =>
   !!a && typeof a === 'object' && typeof (a as SongAttachment).dataUrl === 'string' && !!(a as SongAttachment).dataUrl;
 
 /** Låtens filer i en delad fil, bara de som har innehåll. */
-function sharedFiles(s: SharedSong): Pick<SharedSong, 'attachment' | 'extraAttachments'> {
+export function sharedFiles(s: SharedSong): Pick<SharedSong, 'attachment' | 'extraAttachments'> {
   const files = [s.attachment, ...(Array.isArray(s.extraAttachments) ? s.extraAttachments : [])].filter(validFile);
   return { attachment: files[0], extraAttachments: files.length > 1 ? files.slice(1) : undefined };
 }
@@ -178,15 +202,18 @@ export function existingSongs(shared: SharedSetlist, library: Record<string, Son
  * Avsändarens anteckningar utom de som låten redan har (t.ex. när man tar emot sin egen
  * setlista), så att ingen anteckning ritas två gånger.
  */
-function withoutOwn(shared: Annotations | undefined, own: Annotations | undefined): { ownAnnotations?: Annotations } {
+export function withoutOwn(shared: Annotations | undefined, own: Annotations | undefined): { ownAnnotations?: Annotations } {
   if (!shared) return {};
   const have = new Set([...(own?.strokes ?? []), ...(own?.notes ?? [])].map((x) => x.id));
   const rest = { strokes: shared.strokes.filter((x) => !have.has(x.id)), notes: shared.notes.filter((x) => !have.has(x.id)) };
   return hasAnnotations(rest) ? { ownAnnotations: rest } : {};
 }
 
-/** Lägger till setlistan (och låtarna som saknas). */
-export async function importSharedSetlist(shared: SharedSetlist): Promise<Setlist> {
+/**
+ * Lägger till setlistan (och låtarna som saknas). Med link kopplas den till den delade
+ * setlistan, så att nästa fil från samma setlista uppdaterar den.
+ */
+export async function importSharedSetlist(shared: SharedSetlist, { link = true }: { link?: boolean } = {}): Promise<Setlist> {
   const st = useStore.getState();
   const ids = existingSongs(shared, st.songs);
   for (const s of shared.songs) {
@@ -198,10 +225,20 @@ export async function importSharedSetlist(shared: SharedSetlist): Promise<Setlis
   // Setlistan får samma tonarter som hos avsändaren, även om mottagarens låt är transponerad annorlunda
   const sender = new Map(shared.songs.map((s) => [s.id, s]));
   const songs = useStore.getState().songs;
+  const shareId = shared.setlist.shareId;
   return st.saveSetlist({
     name: shared.setlist.name,
     date: shared.setlist.date,
     notes: shared.setlist.notes,
+    share:
+      link && shareId
+        ? {
+            id: shareId,
+            songs: Object.fromEntries(shared.songs.map((s) => [s.id, { songId: ids.get(s.id)!, base: songChecksum(s) }])),
+            base: orderChecksum(shared),
+            receivedAt: shared.setlist.sentAt,
+          }
+        : undefined,
     items: shared.setlist.items
       .filter((it) => it.cue !== undefined || ids.has(it.songId))
       .map((it) => {
@@ -218,6 +255,32 @@ export async function importSharedSetlist(shared: SharedSetlist): Promise<Setlis
         };
       }),
   });
+}
+
+// --- Kontrollsummor: vem har ändrat vad sedan setlistan senast skickades eller togs emot ---
+
+/** Kort kontrollsumma av en text (FNV-1a, 32 bitar) och textens längd */
+export function checksum(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${(h >>> 0).toString(36)}.${text.length.toString(36)}`;
+}
+
+/** Låtens innehåll: texten och filerna */
+export function songChecksum(s: { content: string; attachment?: SongAttachment; extraAttachments?: SongAttachment[] }): string {
+  return checksum([s.content, ...songFiles(s).map((f) => f.dataUrl)].join('\u0000'));
+}
+
+/** Setlistans ordning, mellanpunkter, tonarter, kapo, datum och anteckning (inte namnet) */
+export function orderChecksum(shared: SharedSetlist): string {
+  const songTranspose = new Map(shared.songs.map((s) => [s.id, s.transpose]));
+  const items = shared.setlist.items.map((it) =>
+    it.cue !== undefined ? ['', it.cue] : [it.songId, normalizeTranspose(it.transpose ?? songTranspose.get(it.songId) ?? 0), it.capo ?? null],
+  );
+  return checksum(JSON.stringify([shared.setlist.date ?? '', shared.setlist.notes ?? '', items]));
 }
 
 // --- Ta emot ---

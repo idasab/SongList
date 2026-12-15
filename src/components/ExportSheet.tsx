@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Segmented, Sheet, toast, toastError } from './ui';
 import { EmailInput, rememberEmails } from './EmailInput';
+import { rememberSent } from '../services/setlistShareUpdate';
 import { EXPORT_FORMATS, buildSongFiles, isPdfFormat, mailBody, mailSubject, type ExportFile, type SetlistExportFormat } from '../services/setlistExport';
 import {
   canComposeNatively,
@@ -81,6 +82,8 @@ export function ExportSheet({ setlist, source = 'setlist', onClose }: { setlist:
         toast('Det finns inga låtar att exportera', { error: true });
         return;
       }
+      // Så att en ändrad setlista som skickas tillbaka kan jämföras med det som skickades
+      if (format === 'songlist' && !selection) await rememberSent(setlist.id);
       if (mode === 'file') {
         // Webben: delningsmenyn kräver ett nytt tryck; går det inte laddas filerna ner
         if (!isNative && canShareFiles(files)) return setPrepared({ kind: 'files', files });

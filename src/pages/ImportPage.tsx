@@ -39,6 +39,15 @@ import {
   type SharedSetlist,
 } from '../services/setlistShare';
 import { formatDate } from './SetlistsPage';
+import {
+  applySharedUpdate,
+  defaultChoices,
+  findSharedTarget,
+  planSharedUpdate,
+  type Side,
+  type UpdateChoices,
+  type UpdatePlan,
+} from '../services/setlistShareUpdate';
 
 type ImportItem = ImportQueueItem;
 
@@ -1088,24 +1097,33 @@ function ImportItemCard({
   );
 }
 
-/** En delad setlista från någon annan med SongList: visar vad som läggs till och importerar. */
+/**
+ * En delad setlista från någon annan med SongList: visar vad som läggs till och importerar.
+ * Har man redan setlistan (en tidigare fil från samma setlista) kan den uppdateras i stället.
+ */
 function SharedSetlistSheet() {
   const navigate = useNavigate();
   const shared = useIncomingShare((s) => s.shared);
   const setShared = useIncomingShare((s) => s.setShared);
   const songs = useStore((s) => s.songs);
+  const setlists = useStore((s) => s.setlists);
   const [busy, setBusy] = useState(false);
   // Spärr som slår till direkt: ett dubbeltryck ska inte lägga till setlistan två gånger
   const busyRef = useRef(false);
+  // Räknas ut när filen kommer, inte om igen medan uppdateringen sparas
+  const plan = useMemo(() => {
+    const target = shared ? findSharedTarget(shared, setlists) : undefined;
+    return shared && target ? planSharedUpdate(shared, target, songs) : null;
+  }, [shared]);
   if (!shared) return null;
-  const run = async () => {
+  const run = async (action: () => Promise<{ id: string; name: string }>, done: (name: string) => string) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     try {
-      const sl = await importSharedSetlist(shared);
+      const sl = await action();
       setShared(null);
-      toast(`Setlistan ${sl.name} är tillagd`);
+      toast(done(sl.name));
       navigate(`/setlists/${sl.id}`);
     } catch (e) {
       toastError(e, 'Setlistan kunde inte importeras');
@@ -1114,7 +1132,135 @@ function SharedSetlistSheet() {
       setBusy(false);
     }
   };
-  return <SharedSetlistSummary shared={shared} songs={songs} busy={busy} onClose={() => setShared(null)} onImport={run} />;
+  const addNew = () => run(() => importSharedSetlist(shared, { link: !plan }), (name) => `Setlistan ${name} är tillagd`);
+  if (plan) {
+    return (
+      <SharedUpdateSummary
+        shared={shared}
+        plan={plan}
+        busy={busy}
+        onClose={() => setShared(null)}
+        onAddNew={addNew}
+        onUpdate={(choices) => run(() => applySharedUpdate(shared, plan, choices), (name) => `Setlistan ${name} är uppdaterad`)}
+      />
+    );
+  }
+  return <SharedSetlistSummary shared={shared} songs={songs} busy={busy} onClose={() => setShared(null)} onImport={addNew} />;
+}
+
+const dateTime = (ms: number) =>
+  new Date(ms).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** En ny version av en setlista man redan har: vad som ändras, och val där båda har ändrat. */
+function SharedUpdateSummary({
+  shared,
+  plan,
+  busy,
+  onClose,
+  onAddNew,
+  onUpdate,
+}: {
+  shared: SharedSetlist;
+  plan: UpdatePlan;
+  busy: boolean;
+  onClose: () => void;
+  onAddNew: () => void;
+  onUpdate: (choices: UpdateChoices) => void;
+}) {
+  const [choices, setChoices] = useState<UpdateChoices>(() => defaultChoices(plan));
+  const count = (c: string) => plan.songs.filter((s) => s.change === c).length;
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const theirs = count('theirs');
+  const added = count('new');
+  const mine = count('mine');
+  const conflicts = plan.songs.filter((s) => s.change === 'conflict');
+  const lines = [
+    theirs > 0 && `${n(theirs, 'låt har', 'låtar har')} ändrats och uppdateras.`,
+    added > 0 && `${n(added, 'ny låt', 'nya låtar')} läggs till i ditt bibliotek.`,
+    mine > 0 && `${n(mine, 'låt', 'låtar')} har du ändrat själv. ${mine === 1 ? 'Den' : 'De'} behålls.`,
+    plan.order === 'theirs' && 'Ordningen i setlistan uppdateras.',
+    plan.order === 'mine' && 'Ordningen i setlistan har du ändrat själv. Den behålls.',
+    plan.order !== 'mine' && plan.removed > 0 &&
+      `${n(plan.removed, 'låt', 'låtar')} tas bort ur setlistan${plan.order === 'conflict' ? ' om avsändarens ordning gäller' : ''}. ${plan.removed === 1 ? 'Den' : 'De'} finns kvar i ditt bibliotek.`,
+    shared.setlist.items.some((it) => it.annotations) && 'Avsändarens anteckningar följer med och syns bara i den här setlistan.',
+  ].filter(Boolean) as string[];
+  const nothing = !theirs && !added && !conflicts.length && plan.order !== 'theirs' && plan.order !== 'conflict' && !plan.name;
+  const choice = (label: string, value: Side, onChange: (v: Side) => void, sub?: string) => (
+    <div className="share-choice" key={label}>
+      <div>
+        <div className="title">{label}</div>
+        {sub && <div className="muted small-text">{sub}</div>}
+      </div>
+      <Segmented
+        value={value}
+        onChange={onChange}
+        options={[
+          { value: 'mine', label: 'Min' },
+          { value: 'theirs', label: 'Avsändarens' },
+        ]}
+      />
+    </div>
+  );
+  const sentAt = shared.setlist.sentAt;
+  const receivedAt = plan.target.share?.receivedAt;
+  return (
+    <Sheet
+      title="Uppdatera setlista"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            Avbryt
+          </button>
+          <button className="btn" disabled={busy} onClick={onAddNew}>
+            Lägg till som ny
+          </button>
+          <button className="btn primary" disabled={busy} onClick={() => onUpdate(choices)}>
+            {busy ? 'Sparar…' : 'Uppdatera'}
+          </button>
+        </>
+      }
+    >
+      <h2 style={{ margin: '0 0 2px' }}>{plan.target.name}</h2>
+      <p style={{ marginTop: 6 }}>Du har redan den här setlistan. Vill du uppdatera den med ändringarna i filen?</p>
+      {plan.older && sentAt && receivedAt && (
+        <div className="share-warn">
+          Filen är äldre än den du tog emot senast. Den skickades {dateTime(sentAt)}, den senaste {dateTime(receivedAt)}. Om du
+          uppdaterar kan nyare ändringar skrivas över.
+        </div>
+      )}
+      {nothing ? (
+        <p className="muted">Inga ändringar i låtarna eller ordningen.</p>
+      ) : (
+        lines.length > 0 && (
+          <ul className="share-changes">
+            {lines.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        )
+      )}
+      {(conflicts.length > 0 || plan.order === 'conflict' || plan.name) && (
+        <>
+          <h3 className="share-choices-head">Välj vad som ska gälla</h3>
+          <p className="muted small-text" style={{ marginTop: 0 }}>
+            {plan.name && !conflicts.length && plan.order !== 'conflict'
+              ? 'Setlistan har olika namn hos dig och avsändaren.'
+              : 'Det här har ändrats både hos dig och hos avsändaren.'}
+          </p>
+          <div className="share-choices">
+            {plan.name &&
+              choice('Namn', choices.name, (v) => setChoices({ ...choices, name: v }), `Ditt: ${plan.name.mine} · Avsändarens: ${plan.name.theirs}`)}
+            {plan.order === 'conflict' &&
+              choice('Ordningen i setlistan', choices.order, (v) => setChoices({ ...choices, order: v }), 'Låtarna, mellanpunkterna och tonarterna')}
+            {conflicts.map((s) =>
+              choice(s.title, choices.songs[s.key] ?? 'theirs', (v) => setChoices({ ...choices, songs: { ...choices.songs, [s.key]: v } })),
+            )}
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
 }
 
 function SharedSetlistSummary({
