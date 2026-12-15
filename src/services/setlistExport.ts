@@ -35,7 +35,7 @@ import { safeFileName, type FileToSave } from './files';
 import { loadPdfJs } from './fileImport';
 import { enhanceCanvas, enhancedImageCanvas } from '../lib/enhance';
 import { pdfSafe } from '../lib/pdfText';
-import { SHARE_EXTENSION, buildSharedSetlist } from './setlistShare';
+import { SHARE_EXTENSION, SHARE_MIME, buildSharedSetlist } from './setlistShare';
 import { isCue, itemTitle, itemTranspose, liveItems, withItemCapo } from '../lib/setlist';
 
 export type SetlistExportFormat = 'text' | 'pdf-annotated' | 'pdf-clean' | 'chordpro' | 'songlist';
@@ -53,7 +53,7 @@ export const EXPORT_FORMATS: { value: SetlistExportFormat; label: string; descri
 ];
 
 function sharedFile(setlist: Setlist, songs: Record<string, Song>, withAnnotations: boolean): Blob {
-  return new Blob([JSON.stringify(buildSharedSetlist(setlist, songs, withAnnotations))], { type: 'application/json' });
+  return new Blob([JSON.stringify(buildSharedSetlist(setlist, songs, withAnnotations))], { type: SHARE_MIME });
 }
 
 interface PreparedSong {
@@ -838,7 +838,7 @@ export async function buildSongFiles(
 ): Promise<ExportFile[]> {
   // En enda fil med setlistan och alla låtar
   if (format === 'songlist') {
-    return [{ name: `${fileBase(setlist)}${SHARE_EXTENSION}`, mime: 'application/json', blob: sharedFile(setlist, songs, withAnnotations) }];
+    return [{ name: `${fileBase(setlist)}${SHARE_EXTENSION}`, mime: SHARE_MIME, blob: sharedFile(setlist, songs, withAnnotations) }];
   }
   const list = prepare(setlist, songs, notation);
   // En samlad PDF: försättsblad med låtlistan och sedan alla låtar (även bilder och PDF:er)

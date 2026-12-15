@@ -140,7 +140,6 @@
 		<dict>
 			<key>UTTypeConformsTo</key>
 			<array>
-				<string>public.json</string>
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
@@ -152,6 +151,10 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>songlist</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>application/vnd.otimo.songlist</string>
 				</array>
 			</dict>
 		</dict>

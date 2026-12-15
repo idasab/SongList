@@ -20,6 +20,11 @@ import { isCue } from '../lib/setlist';
 import { liveSongs, useStore } from '../store/useStore';
 
 export const SHARE_EXTENSION = '.songlist';
+/**
+ * Egen filtyp (samma som i Info.plist), inte application/json: iOS räknar JSON som text och
+ * förhandsvisar då bilagan i Mail i stället för att öppna den med SongList.
+ */
+export const SHARE_MIME = 'application/vnd.otimo.songlist';
 const FORMAT = 'songlist-setlist';
 
 export interface SharedSong {
