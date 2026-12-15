@@ -32,10 +32,12 @@ import { allTags, categoryName, liveSongs, normalizeTags, useStore, type Duplica
 import { findDuplicates, type Duplicate } from '../lib/duplicates';
 import {
   existingSongs,
+  hasSharedAnnotations,
   importSharedSetlist,
   isSharedSetlistFile,
   receiveSharedText,
   useIncomingShare,
+  withoutAnnotations,
   type SharedSetlist,
 } from '../services/setlistShare';
 import { formatDate } from './SetlistsPage';
@@ -1108,6 +1110,9 @@ function SharedSetlistSheet() {
   const songs = useStore((s) => s.songs);
   const setlists = useStore((s) => s.setlists);
   const [busy, setBusy] = useState(false);
+  // Avsändarens anteckningar följer med om man inte väljer bort dem (förvalt igen för varje ny fil)
+  const [withNotes, setWithNotes] = useState(true);
+  useEffect(() => setWithNotes(true), [shared]);
   // Spärr som slår till direkt: ett dubbeltryck ska inte lägga till setlistan två gånger
   const busyRef = useRef(false);
   // Räknas ut när filen kommer, inte om igen medan uppdateringen sparas
@@ -1116,6 +1121,8 @@ function SharedSetlistSheet() {
     return shared && target ? planSharedUpdate(shared, target, songs) : null;
   }, [shared]);
   if (!shared) return null;
+  const file = withNotes ? shared : withoutAnnotations(shared);
+  const notes = hasSharedAnnotations(shared) ? { on: withNotes, set: setWithNotes } : undefined;
   const run = async (action: () => Promise<{ id: string; name: string }>, done: (name: string) => string) => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -1132,20 +1139,43 @@ function SharedSetlistSheet() {
       setBusy(false);
     }
   };
-  const addNew = () => run(() => importSharedSetlist(shared, { link: !plan }), (name) => `Setlistan ${name} är tillagd`);
+  const addNew = () => run(() => importSharedSetlist(file, { link: !plan }), (name) => `Setlistan ${name} är tillagd`);
   if (plan) {
     return (
       <SharedUpdateSummary
         shared={shared}
         plan={plan}
+        notes={notes}
         busy={busy}
         onClose={() => setShared(null)}
         onAddNew={addNew}
-        onUpdate={(choices) => run(() => applySharedUpdate(shared, plan, choices), (name) => `Setlistan ${name} är uppdaterad`)}
+        onUpdate={(choices) => run(() => applySharedUpdate(file, plan, choices), (name) => `Setlistan ${name} är uppdaterad`)}
       />
     );
   }
-  return <SharedSetlistSummary shared={shared} songs={songs} busy={busy} onClose={() => setShared(null)} onImport={addNew} />;
+  return <SharedSetlistSummary shared={shared} songs={songs} notes={notes} busy={busy} onClose={() => setShared(null)} onImport={addNew} />;
+}
+
+type NotesChoice = { on: boolean; set: (on: boolean) => void };
+
+/** Välj om avsändarens anteckningar ska följa med in i setlistan */
+function NotesChoiceRow({ notes }: { notes: NotesChoice }) {
+  return (
+    <div className="share-choice">
+      <div>
+        <div className="title">Avsändarens anteckningar</div>
+        <div className="muted small-text">{notes.on ? 'Syns bara i den här setlistan' : 'Hoppas över'}</div>
+      </div>
+      <Segmented
+        value={notes.on ? 'with' : 'without'}
+        onChange={(v) => notes.set(v === 'with')}
+        options={[
+          { value: 'with', label: 'Med' },
+          { value: 'without', label: 'Utan' },
+        ]}
+      />
+    </div>
+  );
 }
 
 const dateTime = (ms: number) =>
@@ -1155,6 +1185,7 @@ const dateTime = (ms: number) =>
 function SharedUpdateSummary({
   shared,
   plan,
+  notes,
   busy,
   onClose,
   onAddNew,
@@ -1162,6 +1193,7 @@ function SharedUpdateSummary({
 }: {
   shared: SharedSetlist;
   plan: UpdatePlan;
+  notes?: NotesChoice;
   busy: boolean;
   onClose: () => void;
   onAddNew: () => void;
@@ -1182,7 +1214,6 @@ function SharedUpdateSummary({
     plan.order === 'mine' && 'Ordningen i setlistan har du ändrat själv. Den behålls.',
     plan.order !== 'mine' && plan.removed > 0 &&
       `${n(plan.removed, 'låt', 'låtar')} tas bort ur setlistan${plan.order === 'conflict' ? ' om avsändarens ordning gäller' : ''}. ${plan.removed === 1 ? 'Den' : 'De'} finns kvar i ditt bibliotek.`,
-    shared.setlist.items.some((it) => it.annotations) && 'Avsändarens anteckningar följer med och syns bara i den här setlistan.',
   ].filter(Boolean) as string[];
   const nothing = !theirs && !added && !conflicts.length && plan.order !== 'theirs' && plan.order !== 'conflict' && !plan.name;
   const choice = (label: string, value: Side, onChange: (v: Side) => void, sub?: string) => (
@@ -1259,6 +1290,11 @@ function SharedUpdateSummary({
           </div>
         </>
       )}
+      {notes && (
+        <div className="share-choices" style={{ marginTop: 12 }}>
+          <NotesChoiceRow notes={notes} />
+        </div>
+      )}
     </Sheet>
   );
 }
@@ -1266,12 +1302,14 @@ function SharedUpdateSummary({
 function SharedSetlistSummary({
   shared,
   songs,
+  notes,
   busy,
   onClose,
   onImport,
 }: {
   shared: SharedSetlist;
   songs: Record<string, Song>;
+  notes?: NotesChoice;
   busy: boolean;
   onClose: () => void;
   onImport: () => void;
@@ -1300,8 +1338,12 @@ function SharedSetlistSummary({
         {total} {total === 1 ? 'låt' : 'låtar'}
         {have > 0 ? `, varav ${have} redan finns och används som de är` : ''}.
         {added > 0 ? ` ${added} läggs till i ditt bibliotek.` : ''}
-        {shared.setlist.items.some((it) => it.annotations) ? ' Anteckningarna följer med och syns bara i den här setlistan.' : ''}
       </p>
+      {notes && (
+        <div className="share-choices" style={{ marginBottom: 12 }}>
+          <NotesChoiceRow notes={notes} />
+        </div>
+      )}
       <div className="list small-text">
         {shared.songs.map((s) => (
           <div className="list-item" key={s.id}>

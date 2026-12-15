@@ -12,7 +12,7 @@ vi.mock('../store/db', () => {
 });
 
 const { useStore } = await import('../store/useStore');
-const { buildSharedSetlist, importSharedSetlist, parseSharedSetlist } = await import('./setlistShare');
+const { buildSharedSetlist, hasSharedAnnotations, importSharedSetlist, parseSharedSetlist, withoutAnnotations } = await import('./setlistShare');
 
 const song = (id: string, extra: Partial<Song> = {}): Song => ({
   id,
@@ -108,6 +108,16 @@ describe('dela setlista', () => {
     useStore.setState({ songs: { a: sender.a }, setlists: {} });
     const back = await importSharedSetlist(shared);
     expect(back.items[0].ownAnnotations).toEqual({ strokes: [], notes: [note('setlista')] });
+
+    // Mottagaren väljer bort anteckningarna: låtarna och ordningen kommer, men inga anteckningar
+    expect(hasSharedAnnotations(shared)).toBe(true);
+    const plain = withoutAnnotations(shared);
+    expect(hasSharedAnnotations(plain)).toBe(false);
+    expect(shared.setlist.items[0].annotations).toBeDefined();
+    useStore.setState({ songs: {}, setlists: {} });
+    const without = await importSharedSetlist(plain);
+    expect(without.items.map((it) => it.ownAnnotations)).toEqual([undefined, undefined]);
+    expect(Object.values(useStore.getState().songs).map((s) => s.annotations)).toEqual([undefined, undefined]);
   });
 
   it('hoppar över anteckningar i filen som inte går att rita', () => {

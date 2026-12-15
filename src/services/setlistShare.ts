@@ -209,6 +209,19 @@ export function withoutOwn(shared: Annotations | undefined, own: Annotations | u
   return hasAnnotations(rest) ? { ownAnnotations: rest } : {};
 }
 
+/** Har filen anteckningar på någon låt i setlistan? */
+export function hasSharedAnnotations(shared: SharedSetlist): boolean {
+  return shared.setlist.items.some((it) => it.annotations);
+}
+
+/** Filen utan avsändarens anteckningar, när mottagaren inte vill ha dem. */
+export function withoutAnnotations(shared: SharedSetlist): SharedSetlist {
+  return {
+    ...shared,
+    setlist: { ...shared.setlist, items: shared.setlist.items.map(({ annotations: _, ...it }) => it) },
+  };
+}
+
 /**
  * Lägger till setlistan (och låtarna som saknas). Med link kopplas den till den delade
  * setlistan, så att nästa fil från samma setlista uppdaterar den.
