@@ -75,6 +75,60 @@ describe('dela setlista', () => {
     expect(songs.c.transpose).toBe(0);
   });
 
+  it('anteckningar följer med när man väljer det och blir setlistans egna hos mottagaren', async () => {
+    const note = (id: string) => ({ id, anchor: { line: 1, dx: 2, dy: 0.5, fy: 0.3 }, w: 6, h: 3, rotation: 0, text: id, fontSize: 0.8, color: 'yellow' as const });
+    const stroke = { id: 'st', anchor: { line: 1, dx: 0, dy: 1 }, points: [0, 0, 4, 0], color: 'red' as const, width: 0.14 };
+    const sender: Record<string, Song> = { a: song('a', { annotations: { strokes: [stroke], notes: [note('låt')] } }), b: song('b') };
+    const setlist: Setlist = {
+      id: 's',
+      name: 'Med lappar',
+      createdAt: 1,
+      updatedAt: 1,
+      items: [
+        { id: '1', songId: 'a', ownAnnotations: { strokes: [], notes: [note('setlista')] } },
+        { id: '2', songId: 'b' },
+      ],
+    };
+    expect(JSON.stringify(buildSharedSetlist(setlist, sender))).not.toContain('annotations');
+    const shared = parseSharedSetlist(JSON.stringify(buildSharedSetlist(setlist, sender, true)))!;
+    expect(shared.setlist.items[0].annotations!.notes.map((n) => n.id)).toEqual(['låt', 'setlista']);
+    expect(shared.setlist.items[1].annotations).toBeUndefined();
+
+    // Mottagaren har redan låten a med egna anteckningar: de rörs inte
+    useStore.setState({ songs: {}, setlists: {} });
+    const mine = await useStore.getState().saveSong({ content: sender.a.content });
+    await useStore.getState().updateSongPrefs(mine.id, { annotations: { strokes: [], notes: [note('min')] } });
+    const sl = await importSharedSetlist(shared);
+    expect(sl.items[0].songId).toBe(mine.id);
+    expect(sl.items[0].ownAnnotations).toEqual({ strokes: [stroke], notes: [note('låt'), note('setlista')] });
+    expect(sl.items[1].ownAnnotations).toBeUndefined();
+    expect(useStore.getState().songs[mine.id].annotations!.notes.map((n) => n.id)).toEqual(['min']);
+
+    // Den egna setlistan tillbaka: anteckningar som låten redan har ritas inte två gånger
+    useStore.setState({ songs: { a: sender.a }, setlists: {} });
+    const back = await importSharedSetlist(shared);
+    expect(back.items[0].ownAnnotations).toEqual({ strokes: [], notes: [note('setlista')] });
+  });
+
+  it('hoppar över anteckningar i filen som inte går att rita', () => {
+    const ok = { id: 'n', anchor: { line: 0, dx: 1, dy: 1 }, w: 5, h: 3, rotation: 0, text: 'x', fontSize: 1, color: 'pink' };
+    const file = {
+      format: 'songlist-setlist',
+      version: 1,
+      setlist: {
+        name: 'x',
+        items: [
+          { songId: 'a', annotations: { strokes: [{ id: 's', anchor: { line: 0, dx: 0, dy: 0 }, points: [0, 'x'], color: 'red', width: 1 }], notes: [ok, { ...ok, color: 'toString' }, { ...ok, anchor: null }] } },
+          { songId: 'a', annotations: { strokes: 'nej', notes: [] } },
+        ],
+      },
+      songs: [{ id: 'a', title: 'a', artist: '', content: '', tags: [], transpose: 0 }],
+    };
+    const shared = parseSharedSetlist(JSON.stringify(file))!;
+    expect(shared.setlist.items[0].annotations).toEqual({ strokes: [], notes: [ok] });
+    expect(shared.setlist.items[1].annotations).toBeUndefined();
+  });
+
   it('tonarter i filen blir heltal i rätt intervall', () => {
     const file = {
       format: 'songlist-setlist',

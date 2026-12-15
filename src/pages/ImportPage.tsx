@@ -1154,6 +1154,7 @@ function SharedSetlistSummary({
         {total} {total === 1 ? 'låt' : 'låtar'}
         {have > 0 ? `, varav ${have} redan finns och används som de är` : ''}.
         {added > 0 ? ` ${added} läggs till i ditt bibliotek.` : ''}
+        {shared.setlist.items.some((it) => it.annotations) ? ' Anteckningarna följer med och syns bara i den här setlistan.' : ''}
       </p>
       <div className="list small-text">
         {shared.songs.map((s) => (

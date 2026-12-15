@@ -54,6 +54,8 @@ export function ExportSheet({ setlist, source = 'setlist', onClose }: { setlist:
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   // En samlad PDF i stället för en fil per låt (inte för en enda låt)
   const [combinedChoice, setCombined] = useState(false);
+  // Anteckningarna med i SongList-filen
+  const [shareNotes, setShareNotes] = useState(true);
   const canCombine = source !== 'song' && isPdfFormat(format);
   const combined = canCombine && combinedChoice;
   // En enda låt som är en bild eller PDF delas alltid som originalfilen: formatet spelar ingen roll
@@ -74,7 +76,7 @@ export function ExportSheet({ setlist, source = 'setlist', onClose }: { setlist:
   const run = async () => {
     setBusy(true);
     try {
-      const files = await buildSongFiles(format, setlist, songs, notation, { numbered: !selection, combined });
+      const files = await buildSongFiles(format, setlist, songs, notation, { numbered: !selection, combined, withAnnotations: shareNotes });
       if (!files.length) {
         toast('Det finns inga låtar att exportera', { error: true });
         return;
@@ -227,9 +229,10 @@ export function ExportSheet({ setlist, source = 'setlist', onClose }: { setlist:
         if (f.value === 'pdf-clean') return null;
         const pdf = f.value === 'pdf-annotated';
         const checked = pdf ? isPdfFormat(format) : format === f.value;
+        const songlist = f.value === 'songlist';
         return (
           <div key={f.value}>
-            <label className={`check-item${pdf && checked ? ' open' : ''}`}>
+            <label className={`check-item${(pdf || songlist) && checked ? ' open' : ''}`}>
               <input
                 type="radio"
                 name="export-format"
@@ -241,6 +244,21 @@ export function ExportSheet({ setlist, source = 'setlist', onClose }: { setlist:
                 <div className="muted small-text">{pdf ? 'Ackord ovanför texten, som i appen' : f.description}</div>
               </div>
             </label>
+            {songlist && checked && (
+              <div className="check-sub">
+                <div className="check-sub-row">
+                  <span>Anteckningar</span>
+                  <Segmented
+                    value={shareNotes ? 'with' : 'without'}
+                    onChange={(v) => setShareNotes(v === 'with')}
+                    options={[
+                      { value: 'with', label: 'Med' },
+                      { value: 'without', label: 'Utan' },
+                    ]}
+                  />
+                </div>
+              </div>
+            )}
             {pdf && checked && (
               <div className="check-sub">
                 <div className="check-sub-row">
@@ -274,7 +292,7 @@ export function ExportSheet({ setlist, source = 'setlist', onClose }: { setlist:
       })}
       <p className="muted small-text" style={{ marginBottom: 0 }}>
         {format === 'songlist'
-          ? 'Setlistan och alla låtar i en fil. '
+          ? `Setlistan och alla låtar i en fil${shareNotes ? ', med dina lappar och det du ritat. Hos mottagaren syns anteckningarna bara i den här setlistan' : ''}. `
           : combined
             ? `Alla låtar i en PDF, efter ett försättsblad med ${selection ? 'låtlistan' : 'setlistan'}. Låtar som är sparade som bild eller PDF kommer med som sidor. `
             : singleFile

@@ -1,12 +1,14 @@
 // Dela en setlista med alla dess låtar till någon annan med SongList: en .songlist-fil (JSON)
 // som öppnas i appen. Låtar som mottagaren redan har (samma låt eller likadant innehåll)
-// används som de är; övriga läggs till. Anteckningar och kategorier följer inte med.
+// används som de är; övriga läggs till. Anteckningar följer med om avsändaren väljer det och
+// blir då setlistans egna hos mottagaren (låtens egna anteckningar rörs inte). Kategorier följer inte med.
 
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem } from '@capacitor/filesystem';
 import { create } from 'zustand';
 import { toast } from '../components/ui';
+import { INK_COLORS, NOTE_COLORS, hasAnnotations, mergeAnnotations, type Annotations, type Anchor } from '../lib/annotations';
 import { normalizeTranspose } from '../lib/chords';
 import { findDuplicates } from '../lib/duplicates';
 import { newId, songFiles, type Setlist, type Song, type SongAttachment } from '../lib/model';
@@ -34,13 +36,16 @@ export interface SharedSetlist {
     name: string;
     date?: string;
     notes?: string;
-    items: { songId: string; cue?: string; transpose?: number; capo?: number }[];
+    items: { songId: string; cue?: string; transpose?: number; capo?: number; annotations?: Annotations }[];
   };
   songs: SharedSong[];
 }
 
-/** Setlistan med de låtar den innehåller. */
-export function buildSharedSetlist(setlist: Setlist, songs: Record<string, Song>): SharedSetlist {
+/**
+ * Setlistan med de låtar den innehåller. Med anteckningar följer låtens anteckningar och
+ * setlistans egna med, tillsammans, för varje låt i setlistan.
+ */
+export function buildSharedSetlist(setlist: Setlist, songs: Record<string, Song>, withAnnotations = false): SharedSetlist {
   const items = setlist.items.filter((it) => isCue(it) || (songs[it.songId] && !songs[it.songId].deletedAt));
   const ids = [...new Set(items.filter((it) => !isCue(it)).map((it) => it.songId))];
   return {
@@ -50,7 +55,11 @@ export function buildSharedSetlist(setlist: Setlist, songs: Record<string, Song>
       name: setlist.name,
       date: setlist.date,
       notes: setlist.notes,
-      items: items.map((it) => (isCue(it) ? { songId: '', cue: it.cue } : { songId: it.songId, transpose: it.transpose, capo: it.capo })),
+      items: items.map((it) => {
+        if (isCue(it)) return { songId: '', cue: it.cue };
+        const notes = withAnnotations ? mergeAnnotations(songs[it.songId].annotations, it.ownAnnotations) : undefined;
+        return { songId: it.songId, transpose: it.transpose, capo: it.capo, ...(hasAnnotations(notes) ? { annotations: notes } : {}) };
+      }),
     },
     songs: ids.map((id) => {
       const s = songs[id];
@@ -101,6 +110,7 @@ export function parseSharedSetlist(text: string): SharedSetlist | null {
           cue: typeof it.cue === 'string' ? it.cue : undefined,
           transpose: Number.isInteger(it.transpose) ? normalizeTranspose(it.transpose!) : undefined,
           capo: Number.isInteger(it.capo) && it.capo! >= 0 && it.capo! <= 11 ? it.capo : undefined,
+          annotations: sharedAnnotations(it.annotations),
         })),
     },
     songs: songs.map((s) => ({
@@ -111,6 +121,30 @@ export function parseSharedSetlist(text: string): SharedSetlist | null {
       ...sharedFiles(s),
     })),
   };
+}
+
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const validAnchor = (a: unknown): a is Anchor => {
+  const x = a as Anchor | null;
+  return !!x && Number.isInteger(x.line) && x.line >= 0 && num(x.dx) && num(x.dy) && (x.fy === undefined || num(x.fy));
+};
+
+/** Anteckningarna i en delad fil, bara de som går att rita; undefined om inga finns. */
+export function sharedAnnotations(a: unknown): Annotations | undefined {
+  const x = a as Partial<Annotations> | null;
+  if (!x || typeof x !== 'object') return undefined;
+  const strokes = (Array.isArray(x.strokes) ? x.strokes : []).filter(
+    (s) =>
+      !!s && typeof s.id === 'string' && validAnchor(s.anchor) && Array.isArray(s.points) && s.points.every(num) &&
+      Object.prototype.hasOwnProperty.call(INK_COLORS, s.color) && num(s.width),
+  );
+  const notes = (Array.isArray(x.notes) ? x.notes : []).filter(
+    (n) =>
+      !!n && typeof n.id === 'string' && validAnchor(n.anchor) && num(n.w) && num(n.h) && num(n.rotation) &&
+      typeof n.text === 'string' && num(n.fontSize) && Object.prototype.hasOwnProperty.call(NOTE_COLORS, n.color),
+  );
+  const out = { strokes, notes };
+  return hasAnnotations(out) ? out : undefined;
 }
 
 const validFile = (a: unknown): a is SongAttachment =>
@@ -140,6 +174,17 @@ export function existingSongs(shared: SharedSetlist, library: Record<string, Son
   return found;
 }
 
+/**
+ * Avsändarens anteckningar utom de som låten redan har (t.ex. när man tar emot sin egen
+ * setlista), så att ingen anteckning ritas två gånger.
+ */
+function withoutOwn(shared: Annotations | undefined, own: Annotations | undefined): { ownAnnotations?: Annotations } {
+  if (!shared) return {};
+  const have = new Set([...(own?.strokes ?? []), ...(own?.notes ?? [])].map((x) => x.id));
+  const rest = { strokes: shared.strokes.filter((x) => !have.has(x.id)), notes: shared.notes.filter((x) => !have.has(x.id)) };
+  return hasAnnotations(rest) ? { ownAnnotations: rest } : {};
+}
+
 /** Lägger till setlistan (och låtarna som saknas). */
 export async function importSharedSetlist(shared: SharedSetlist): Promise<Setlist> {
   const st = useStore.getState();
@@ -163,7 +208,14 @@ export async function importSharedSetlist(shared: SharedSetlist): Promise<Setlis
         if (it.cue !== undefined) return { id: newId(), songId: '', cue: it.cue };
         const songId = ids.get(it.songId)!;
         const wanted = it.transpose ?? sender.get(it.songId)?.transpose ?? 0;
-        return { id: newId(), songId, transpose: wanted === (songs[songId]?.transpose ?? 0) ? undefined : wanted, capo: it.capo };
+        return {
+          id: newId(),
+          songId,
+          transpose: wanted === (songs[songId]?.transpose ?? 0) ? undefined : wanted,
+          capo: it.capo,
+          // Avsändarens anteckningar blir setlistans egna, ovanpå mottagarens egna på låten
+          ...withoutOwn(it.annotations, songs[songId]?.annotations),
+        };
       }),
   });
 }

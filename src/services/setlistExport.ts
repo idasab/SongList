@@ -52,8 +52,8 @@ export const EXPORT_FORMATS: { value: SetlistExportFormat; label: string; descri
   },
 ];
 
-function sharedFile(setlist: Setlist, songs: Record<string, Song>): Blob {
-  return new Blob([JSON.stringify(buildSharedSetlist(setlist, songs))], { type: 'application/json' });
+function sharedFile(setlist: Setlist, songs: Record<string, Song>, withAnnotations: boolean): Blob {
+  return new Blob([JSON.stringify(buildSharedSetlist(setlist, songs, withAnnotations))], { type: 'application/json' });
 }
 
 interface PreparedSong {
@@ -830,11 +830,15 @@ export async function buildSongFiles(
   setlist: Setlist,
   songs: Record<string, Song>,
   notation: Notation,
-  { numbered = true, combined = false }: { numbered?: boolean; combined?: boolean } = {},
+  {
+    numbered = true,
+    combined = false,
+    withAnnotations = false,
+  }: { numbered?: boolean; combined?: boolean; /** Anteckningarna med i SongList-filen */ withAnnotations?: boolean } = {},
 ): Promise<ExportFile[]> {
   // En enda fil med setlistan och alla låtar
   if (format === 'songlist') {
-    return [{ name: `${fileBase(setlist)}${SHARE_EXTENSION}`, mime: 'application/json', blob: sharedFile(setlist, songs) }];
+    return [{ name: `${fileBase(setlist)}${SHARE_EXTENSION}`, mime: 'application/json', blob: sharedFile(setlist, songs, withAnnotations) }];
   }
   const list = prepare(setlist, songs, notation);
   // En samlad PDF: försättsblad med låtlistan och sedan alla låtar (även bilder och PDF:er)
