@@ -29,7 +29,10 @@ export interface Song extends SyncRecord {
   transpose: number;
   /** Hastighet för automatisk scroll (1–10) */
   scrollSpeed?: number;
-  /** Egen textstorlek för låten (gäller överallt, även i setlistor); annars inställningens */
+  /**
+   * Egen textstorlek för låten (gäller överallt, även i setlistor); annars inställningens.
+   * Gäller bara på enheten: följer inte med i synken eller när en setlista delas.
+   */
   fontSize?: number;
   /** Post-it-lappar och handritade anteckningar */
   annotations?: Annotations;

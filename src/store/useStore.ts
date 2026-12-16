@@ -270,8 +270,11 @@ export const useStore = create<State>((set, get) => ({
   async updateSongPrefs(id, prefs) {
     const song = get().songs[id];
     if (!song) return;
-    const next = { ...song, ...prefs, updatedAt: Date.now() };
-    set((s) => ({ songs: { ...s.songs, [id]: next }, revision: s.revision + 1 }));
+    // Textstorleken gäller bara på enheten: låten räknas inte som ändrad, så att den inte synkas
+    // och ersätter en ändring från en annan enhet
+    const localOnly = Object.keys(prefs).every((k) => k === 'fontSize');
+    const next = { ...song, ...prefs, updatedAt: localOnly ? song.updatedAt : Date.now() };
+    set((s) => ({ songs: { ...s.songs, [id]: next }, revision: localOnly ? s.revision : s.revision + 1 }));
     await db.songs.put(next);
   },
 

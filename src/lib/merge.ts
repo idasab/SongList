@@ -21,9 +21,14 @@ export function mergeRecords<T extends SyncRecord>(local: T[], remote: T[]): Mer
   return { incoming };
 }
 
+/**
+ * Det som är nyare på en annan enhet. Låtarnas egen textstorlek följer inte med: varje enhet
+ * (t.ex. iPhone och iPad) har sin egen, och en ny låt får inställningens.
+ */
 export function mergeLibrary(local: LibraryData, remote: LibraryData): LibraryData {
+  const fontSizes = new Map(local.songs.map((s) => [s.id, s.fontSize]));
   return {
-    songs: mergeRecords(local.songs, remote.songs).incoming,
+    songs: mergeRecords(local.songs, remote.songs).incoming.map((s) => ({ ...s, fontSize: fontSizes.get(s.id) })),
     setlists: mergeRecords(local.setlists, remote.setlists).incoming,
     categories: mergeRecords(local.categories, remote.categories).incoming,
     folders: mergeRecords(local.folders, remote.folders ?? []).incoming,
