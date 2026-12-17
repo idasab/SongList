@@ -7,8 +7,9 @@ import { ExportSheet } from '../components/ExportSheet';
 import { CategorySelect } from '../components/CategorySelect';
 import { NO_ARTIST_GROUP, NO_CATEGORY, filterSongs, groupLetter, keyIdLabel, keysInLibrary, songKey, sortSongs } from '../lib/search';
 import { formatKey } from '../lib/chords';
-import { allTags, categoryName, liveCategories, liveSongs, normalizeTags, useStore } from '../store/useStore';
-import { songFiles, type Song } from '../lib/model';
+import { allTags, categoryName, liveCategories, liveSetlists, liveSongs, normalizeTags, useStore } from '../store/useStore';
+import { newId, songFiles, type Song } from '../lib/model';
+import { songCount } from '../lib/setlist';
 import { mergeKey, pieceGroups, pieceTitle } from '../lib/fileGroups';
 import { mergeSongs } from '../services/mergeSongs';
 import { askSubtitleArtist, subtitleToArtist } from '../lib/subtitleArtist';
@@ -84,7 +85,7 @@ export function LibraryPage() {
   // Markera låtar: i den ordning de valdes (blir ordningen i en ny setlista)
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
-  const [sheet, setSheet] = useState<'tags' | 'category' | 'share' | null>(null);
+  const [sheet, setSheet] = useState<'tags' | 'category' | 'share' | 'setlist' | null>(null);
   const toggleSelected = useCallback(
     (id: string) => setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id])),
     [],
@@ -381,7 +382,7 @@ export function LibraryPage() {
           <button
             className="btn primary"
             disabled={!selected.length}
-            onClick={() => navigate('/setlists', { state: { newSetlistSongs: selected } })}
+            onClick={() => setSheet('setlist')}
           >
             <ListMusic size={18} /> Setlista
           </button>
@@ -406,6 +407,14 @@ export function LibraryPage() {
           groups={mergeGroups}
           onClose={() => setShowMerge(false)}
           onDismiss={(gs) => void updateSettings({ dismissedMerges: [...(settings.dismissedMerges ?? []), ...gs.map(mergeKey)] })}
+        />
+      )}
+      {sheet === 'setlist' && (
+        <AddToSetlistSheet
+          songIds={selected}
+          onClose={() => setSheet(null)}
+          onNew={() => navigate('/setlists', { state: { newSetlistSongs: selected } })}
+          onDone={stopSelecting}
         />
       )}
       {sheet === 'tags' && (
@@ -545,6 +554,73 @@ function AddTagsSheet({
         <TagInput value={tags} onChange={setTags} suggestions={suggestions} onTextChange={setText} />
       </div>
       <p className="muted small-text">Låtarnas andra taggar finns kvar.</p>
+    </Sheet>
+  );
+}
+
+/**
+ * De valda låtarna läggs sist i en befintlig setlista (de som redan finns med där hoppas över),
+ * eller i en ny.
+ */
+function AddToSetlistSheet({ songIds, onClose, onNew, onDone }: { songIds: string[]; onClose: () => void; onNew: () => void; onDone: () => void }) {
+  const setlistsRec = useStore((s) => s.setlists);
+  const saveSetlist = useStore((s) => s.saveSetlist);
+  const setlists = useMemo(() => liveSetlists(setlistsRec).sort((a, b) => b.updatedAt - a.updatedAt), [setlistsRec]);
+  const already = (items: { songId: string }[]) => {
+    const have = new Set(items.map((i) => i.songId));
+    return songIds.filter((id) => have.has(id)).length;
+  };
+
+  const add = async (id: string) => {
+    const sl = setlistsRec[id];
+    const have = new Set(sl.items.map((i) => i.songId));
+    const missing = songIds.filter((songId) => !have.has(songId));
+    if (!missing.length) {
+      toast(songIds.length === 1 ? `Låten finns redan med i ${sl.name}` : `Låtarna finns redan med i ${sl.name}`);
+      return onDone();
+    }
+    await saveSetlist({ ...sl, items: [...sl.items, ...missing.map((songId) => ({ id: newId(), songId }))] });
+    const skipped = songIds.length - missing.length;
+    toast(`${songCountText(missing.length)} lades till i ${sl.name}${skipped ? ` (${skipped} fanns redan med)` : ''}`);
+    onDone();
+  };
+
+  return (
+    <Sheet
+      title={`Lägg ${songCountText(songIds.length)} i setlista`}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            Avbryt
+          </button>
+          <button className="btn primary" onClick={onNew}>
+            <Plus size={18} /> Ny setlista
+          </button>
+        </>
+      }
+    >
+      {setlists.length ? (
+        <div className="list">
+          {setlists.map((sl) => {
+            const n = already(sl.items);
+            return (
+              <div key={sl.id} className="list-item" role="button" onClick={() => void add(sl.id)}>
+                <div className="main">
+                  <div className="title">{sl.name}</div>
+                  <div className="sub">
+                    {songCountText(songCount(sl.items))}
+                    {n ? ` · ${n === songIds.length ? (n === 1 ? 'finns redan med' : 'alla finns redan med') : `${n} finns redan med`}` : ''}
+                  </div>
+                </div>
+                <Plus size={18} />
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="muted">Du har inga setlistor än. Skapa en ny med låtarna.</p>
+      )}
     </Sheet>
   );
 }
