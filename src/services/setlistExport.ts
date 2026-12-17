@@ -8,6 +8,7 @@ import {
   capoOf,
   displayChordContext,
   isChordRow,
+  spacedChordRow,
   parseChordPro,
   midWordBreaks,
   splitWords,
@@ -345,7 +346,7 @@ function drawLine(
         ensureSpace(c, M.plain * EM);
         tops[ln] = virtualY(c);
         let x = x0;
-        for (const s of line.segments) {
+        for (const s of spacedChordRow(line.segments)) {
           if (s.chord !== undefined) {
             const annot = isAnnotationChord(s.chord, ctx.hNotation);
             const chord = formatChord(s.chord, ctx);

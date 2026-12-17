@@ -8,7 +8,7 @@ import { deriveSongMeta } from '../store/useStore';
 import { unzipSync, zipSync } from 'fflate';
 import { decodeZipName, zipNameMap } from './zipNames';
 import { formatChord, isChord, parseChord, parseKey, formatKey } from './chords';
-import { capoOf, capoShapeShift, displayChordContext, formatDuration, isChordRow, parseDuration, shapesToSounding, midWordBreaks, parseChordPro, parseLyricsLine, splitWords, transposeSource, upsertDirective } from './chordpro';
+import { capoOf, capoShapeShift, displayChordContext, formatDuration, isChordRow, parseDuration, shapesToSounding, midWordBreaks, spacedChordRow, parseChordPro, parseLyricsLine, splitWords, transposeSource, upsertDirective } from './chordpro';
 import { isChordLine, parseHeader } from './layout';
 import { decodeText, isChordProFileName, looksLikeChordPro, textToChordPro, titleFromFileName, type Measure } from './textImport';
 import { keepOcrWord, ocrToChordPro, type OcrPage } from './ocrLayout';
@@ -653,6 +653,13 @@ describe('ackordrader med taktsymboler', () => {
     expect(isChordRow(parseLyricsLine('[C] / / | x2'))).toBe(true);
     expect(isChordRow(parseLyricsLine('[C]Solen går [G]upp'))).toBe(false);
     expect(isChordRow(parseLyricsLine('Bara text'))).toBe(false);
+  });
+
+  it('ackord direkt efter varandra får mellanslag emellan', () => {
+    const shown = (l: string) => spacedChordRow(parseLyricsLine(l)).map((s) => `${s.chord ?? ''}${s.text}`).join('');
+    expect(shown('[G][D][Em]')).toBe('G D Em');
+    expect(shown('[G] [D]')).toBe('G D');
+    expect(shown('[G]/[D] | [Em]')).toBe('G/D | Em');
   });
 
   it('textimporten gör om en ackordrad med snedstreck till ChordPro', () => {

@@ -1,5 +1,5 @@
 import { memo, type CSSProperties, type ReactNode, type Ref } from 'react';
-import { capoOf, displayChordContext, isChordRow, midWordBreaks, splitWords, type Line, type ParsedSong, type Section } from '../lib/chordpro';
+import { capoOf, displayChordContext, isChordRow, midWordBreaks, spacedChordRow, splitWords, type Line, type ParsedSong, type Section } from '../lib/chordpro';
 import { formatChord, formatKey, isAnnotationChord, parseKey, type ChordContext } from '../lib/chords';
 import { AbcNotation } from './AbcNotation';
 
@@ -63,7 +63,7 @@ function LineView({ line, ctx, opts, ln }: { line: Line; ctx: ChordContext; opts
         // Ackord och taktsymboler på samma rad, t.ex. "C / / G/B / / | Am"
         return (
           <div className="ln chord-row" data-ln={ln}>
-            {line.segments.map((s, i) => {
+            {spacedChordRow(line.segments).map((s, i) => {
               const annot = s.chord !== undefined && isAnnotationChord(s.chord, ctx.hNotation);
               const chord = s.chord !== undefined ? formatChord(s.chord, ctx) : '';
               return (

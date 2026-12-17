@@ -482,6 +482,14 @@ export function isChordRow(segments: Segment[]): boolean {
   return segments.some((s) => s.chord !== undefined) && segments.every((s) => CHORD_ROW_TEXT.test(s.text));
 }
 
+/**
+ * En ackordrad som den visas: ackord som står direkt efter varandra, t.ex. "[G][D][Em]", får
+ * ett mellanslag emellan. Står något mellan dem (taktstreck, snedstreck) visas det som skrivet.
+ */
+export function spacedChordRow(segments: Segment[]): Segment[] {
+  return segments.map((s, i) => (s.chord !== undefined && !s.text && segments[i + 1]?.chord !== undefined ? { ...s, text: ' ' } : s));
+}
+
 /** Text utan ackord och direktiv – för fritextsökning. */
 export function lyricsText(source: string): string {
   return source
