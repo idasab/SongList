@@ -42,6 +42,8 @@ export interface Song extends SyncRecord {
   extraAttachments?: SongAttachment[];
   /** Filerna visas skarpare (vitt papper, svarta noter), t.ex. för ett grått foto */
   enhance?: boolean;
+  /** Den skarpare sidan visas ljus även i mörkt läge och scenläget (annars mörk med ljusa noter) */
+  noInvert?: boolean;
   /** Undertiteln som man svarat att den inte är artisten (appen frågar inte igen för den) */
   subtitleNotArtist?: string;
 }

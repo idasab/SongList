@@ -19,6 +19,7 @@ import {
   Minus,
   Fullscreen,
   Contrast,
+  Moon,
   ArrowUpDown,
   Gauge,
   Metronome as MetronomeIcon,
@@ -263,6 +264,9 @@ export function SongPage() {
 
   // Två spalter på en bred skärm i liggande läge, men bara när hela låten då får plats
   const wide = useMediaQuery('(min-width: 900px) and (orientation: landscape)');
+  // Mörk visning: en skarpare sida blir mörk med ljusa noter (om man inte valt bort det)
+  const systemDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const darkView = stage || settings.theme === 'dark' || (settings.theme !== 'light' && systemDark);
   // Noterna behöver hela bredden
   const wantColumns = wide && settings.twoColumns !== false && !song?.attachment && !parsed.sections.some((s) => s.type === 'abc');
   // Ryms låten inte i två spalter krymps texten (ner till FIT_MIN_FONT) tills den gör det;
@@ -1089,6 +1093,17 @@ export function SongPage() {
                 <Contrast size={16} />
                 <span>Skärpa</span>
               </button>
+              {song.enhance && darkView && (
+                <button
+                  className={`btn tool-pill${song.noInvert ? '' : ' active'}`}
+                  title="Mörk sida med ljusa noter; av = ljus sida som i ljust läge"
+                  aria-pressed={!song.noInvert}
+                  onClick={() => void updateSongPrefs(song.id, { noInvert: song.noInvert ? undefined : true })}
+                >
+                  <Moon size={16} />
+                  <span>Mörk sida</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -1222,7 +1237,7 @@ export function SongPage() {
             </div>
           )}
           {isFile ? (
-            <div className={`song file-song${paged ? ' paged' : ''}${song.enhance ? ' enhanced' : ''}`} style={{ fontSize: baseFont }}>
+            <div className={`song file-song${paged ? ' paged' : ''}${song.enhance && !song.noInvert ? ' enhanced' : ''}`} style={{ fontSize: baseFont }}>
               {/* I sidled syns titeln redan överst; sidan får hela höjden */}
               {!paged && (
                 <div className="song-head">

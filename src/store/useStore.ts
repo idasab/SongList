@@ -108,7 +108,7 @@ interface State {
   importSongs(
     contents: { content: string; tags?: string[]; categoryId?: string; files?: SongAttachment[] }[],
   ): Promise<Song[]>;
-  updateSongPrefs(id: string, prefs: Partial<Pick<Song, 'transpose' | 'scrollSpeed' | 'annotations' | 'subtitleNotArtist' | 'enhance' | 'fontSize'>>): Promise<void>;
+  updateSongPrefs(id: string, prefs: Partial<Pick<Song, 'transpose' | 'scrollSpeed' | 'annotations' | 'subtitleNotArtist' | 'enhance' | 'noInvert' | 'fontSize'>>): Promise<void>;
   /**
    * Låtens text har transponerats steps halvtoner: låtens och setlistornas egna tonarter utgår
    * från texten och flyttas lika mycket tillbaka, så att låten spelas som förut där.
@@ -235,6 +235,7 @@ export const useStore = create<State>((set, get) => ({
       fontSize: existing?.fontSize,
       subtitleNotArtist: existing?.subtitleNotArtist,
       enhance: existing?.enhance,
+      noInvert: existing?.noInvert,
       annotations: existing?.annotations,
       ...filesFields(files ?? (attachment !== undefined ? (attachment ? [attachment] : []) : existing ? songFiles(existing) : [])),
       ...deriveSongMeta(content),
