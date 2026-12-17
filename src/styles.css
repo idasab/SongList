@@ -1281,6 +1281,12 @@ textarea.note-text {
   cursor: pointer;
 }
 
+/* Ingen marginal utan ackord: biten är inte bredare än texten (inget glapp mitt i ett ord) */
+.seg .ch.none {
+  padding-right: 0;
+  cursor: default;
+}
+
 .seg .ch.annot {
   font-style: italic;
   font-weight: 500;
@@ -1294,7 +1300,7 @@ textarea.note-text {
 }
 
 /* Bindestreck i ett ord som delats av ett brett ackord. Får strecket inte plats
-   bryts det till en andra rad, som är dold. */
+   bryts det (efter ett osynligt tecken) till en andra rad, som är dold. */
 .seg .ly.split {
   display: flex;
 }
@@ -1306,10 +1312,10 @@ textarea.note-text {
   /* Strecket får inte göra biten bredare – det använder bara befintligt mellanrum */
   contain: inline-size;
   height: 1.25em;
+  line-height: 1.25;
   overflow: hidden;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  white-space: normal;
+  text-align: center;
 }
 
 .seg .hy > span:last-child {

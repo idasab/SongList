@@ -94,7 +94,7 @@ function LineView({ line, ctx, opts, ln }: { line: Line; ctx: ChordContext; opts
             return (
               <span className="seg" key={i}>
                 <span
-                  className={`ch${annot ? ' annot' : ''}`}
+                  className={`ch${annot ? ' annot' : ''}${chord ? '' : ' none'}`}
                   onClick={chord && !annot && opts.onChordClick ? () => opts.onChordClick!(chord) : undefined}
                 >
                   {chord || ' '}
@@ -105,7 +105,7 @@ function LineView({ line, ctx, opts, ln }: { line: Line; ctx: ChordContext; opts
                     <span className="ly split">
                       {s.text}
                       <span className="hy" aria-hidden>
-                        <span />
+                        {'\u200b'}
                         <span>-</span>
                       </span>
                     </span>
