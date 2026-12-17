@@ -349,11 +349,12 @@ function AddSongsSheet({
         <label key={s.id} className="check-item">
           <input type="checkbox" checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 600 }}>{s.title}</div>
-            <div className="muted small-text">
-              {s.artist}
-              {existing.has(s.id) ? (s.artist ? ' · ' : '') + 'finns redan i listan' : ''}
+            {/* Redan i setlistan: grå, men går att välja igen (t.ex. för att spela den två gånger) */}
+            <div className={existing.has(s.id) ? 'muted' : undefined} style={{ fontWeight: 600 }}>
+              {s.title}
+              {existing.has(s.id) && <span style={{ fontWeight: 400 }}> (tillagd)</span>}
             </div>
+            <div className="muted small-text">{s.artist}</div>
           </div>
         </label>
       ))}
