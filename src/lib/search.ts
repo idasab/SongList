@@ -94,8 +94,8 @@ export interface SongFilter {
   categoryId?: string;
   /** Kategorierna som finns kvar: en låt med en raderad kategori räknas som utan */
   liveCategories?: Set<string>;
-  /** Tonart, se keyId() */
-  keyId?: string;
+  /** Tonarter (någon av dem), se keyId(); tom eller saknas = alla */
+  keyIds?: string[];
 }
 
 export function filterSongs(songs: Song[], f: SongFilter): Song[] {
@@ -105,9 +105,9 @@ export function filterSongs(songs: Song[], f: SongFilter): Song[] {
       if (s.categoryId && (!f.liveCategories || f.liveCategories.has(s.categoryId))) return false;
     } else if (f.categoryId && s.categoryId !== f.categoryId) return false;
     if (f.tags.length && !f.tags.every((t) => s.tags.includes(t))) return false;
-    if (f.keyId) {
+    if (f.keyIds?.length) {
       const k = songKey(s);
-      if (!k || keyId(k.key) !== f.keyId) return false;
+      if (!k || !f.keyIds.includes(keyId(k.key))) return false;
     }
     if (!terms.length) return true;
     const head = normalizeForSearch(`${s.title} ${s.subtitle ?? ''} ${s.artist}`);

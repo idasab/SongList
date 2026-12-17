@@ -1,6 +1,6 @@
-import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, Files, Folder, ListChecks, ListMusic, Music, Plus, Search, Share, SlidersHorizontal, Tag, Tags, User, X } from 'lucide-react';
+import { Check, ChevronDown, Files, Folder, ListChecks, ListMusic, Music, Plus, Search, Share, SlidersHorizontal, Tag, Tags, User, X } from 'lucide-react';
 import { Header, Sheet, toast } from '../components/ui';
 import { TagInput } from '../components/TagInput';
 import { ExportSheet } from '../components/ExportSheet';
@@ -22,7 +22,7 @@ const session = {
   fullText: false,
   tags: [] as string[],
   categoryId: undefined as string | undefined,
-  keyId: undefined as string | undefined,
+  keyIds: [] as string[],
   showFilters: false,
 };
 
@@ -41,9 +41,9 @@ export function LibraryPage() {
   const [chosenCategory, setCategoryId] = useState(session.categoryId);
   // Ett filter på en kategori som raderats gäller inte längre
   const categoryId = chosenCategory === NO_CATEGORY || categoryName(categoriesRec, chosenCategory) ? chosenCategory : undefined;
-  const [key, setKey] = useState(session.keyId);
-  const [showFilters, setShowFilters] = useState(session.showFilters || !!categoryId || !!key);
-  Object.assign(session, { query, fullText, tags, categoryId, keyId: key, showFilters });
+  const [chosenKeys, setKeys] = useState(session.keyIds);
+  const [showFilters, setShowFilters] = useState(session.showFilters || !!categoryId || chosenKeys.length > 0);
+  Object.assign(session, { query, fullText, tags, categoryId, keyIds: chosenKeys, showFilters });
 
   const songs = useMemo(() => liveSongs(songsRec), [songsRec]);
   // Låtar som ser ut att vara sidor av samma noter ("Låt (1)", "Låt (2)"): förslag att slå ihop
@@ -58,6 +58,8 @@ export function LibraryPage() {
   const tagList = useMemo(() => allTags(songsRec), [songsRec]);
   const categories = useMemo(() => liveCategories(categoriesRec), [categoriesRec]);
   const keys = useMemo(() => keysInLibrary(songs), [songs]);
+  // Bara tonarter som någon låt har (t.ex. inte efter att den enda låten i tonarten ändrats)
+  const keyFilter = useMemo(() => chosenKeys.filter((k) => keys.includes(k)), [chosenKeys, keys]);
   const hasUncategorized = useMemo(() => {
     const live = new Set(categories.map((c) => c.id));
     return songs.some((s) => !s.categoryId || !live.has(s.categoryId));
@@ -74,12 +76,12 @@ export function LibraryPage() {
           fullText,
           tags,
           categoryId,
-          keyId: key,
+          keyIds: keyFilter,
           liveCategories: new Set(categories.map((c) => c.id)),
         }),
         sort,
       ),
-    [songs, deferredQuery, fullText, tags, categoryId, key, sort, categories],
+    [songs, deferredQuery, fullText, tags, categoryId, keyFilter, sort, categories],
   );
 
   // Markera låtar: i den ordning de valdes (blir ordningen i en ny setlista)
@@ -103,7 +105,7 @@ export function LibraryPage() {
   };
 
   // Filter i filterpanelen (taggarna ligger i en egen rad under sökfältet)
-  const activeFilters = (categoryId ? 1 : 0) + (key ? 1 : 0);
+  const activeFilters = (categoryId ? 1 : 0) + (keyFilter.length ? 1 : 0);
   // Valda taggar först, så att de syns utan att man behöver svepa
   const tagRow = useMemo(() => [...tags.filter((t) => tagList.includes(t)), ...tagList.filter((t) => !tags.includes(t))], [tags, tagList]);
 
@@ -269,16 +271,7 @@ export function LibraryPage() {
               {keys.length > 0 && (
                 <>
                   <div className="label">Tonart</div>
-                  <div className="chips">
-                    <button className={`chip${!key ? ' on' : ''}`} onClick={() => setKey(undefined)}>
-                      Alla
-                    </button>
-                    {keys.map((k) => (
-                      <button key={k} className={`chip${key === k ? ' on' : ''}`} onClick={() => setKey(key === k ? undefined : k)}>
-                        {keyIdLabel(k, settings.notation)}
-                      </button>
-                    ))}
-                  </div>
+                  <KeyMultiSelect keys={keys} value={keyFilter} onChange={setKeys} label={(k) => keyIdLabel(k, settings.notation)} />
                 </>
               )}
 
@@ -288,7 +281,7 @@ export function LibraryPage() {
                     className="btn small"
                     onClick={() => {
                       setCategoryId(undefined);
-                      setKey(undefined);
+                      setKeys([]);
                     }}
                   >
                     <X size={16} /> Rensa filter
@@ -440,6 +433,69 @@ export function LibraryPage() {
             stopSelecting();
           }}
         />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Rullgardin med kryssrutor för tonarterna: inga valda = alla, annars låtar i någon av de valda.
+ * Stängs med ett tryck utanför.
+ */
+function KeyMultiSelect({
+  keys,
+  value,
+  onChange,
+  label,
+}: {
+  keys: string[];
+  value: string[];
+  onChange: (v: string[]) => void;
+  label: (k: string) => string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const toggle = (k: string) => onChange(value.includes(k) ? value.filter((x) => x !== k) : [...value, k]);
+  // I tonskalans ordning, oavsett i vilken ordning de valdes
+  const chosen = keys.filter((k) => value.includes(k));
+  return (
+    <div className="multi-select" ref={ref}>
+      <button className={`select multi-select-button${chosen.length ? ' on' : ''}`} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className="multi-select-value">{chosen.length ? chosen.map(label).join(', ') : 'Alla tonarter'}</span>
+        <ChevronDown size={18} />
+      </button>
+      {open && (
+        <div className="multi-select-panel" role="listbox" aria-multiselectable>
+          <div className="multi-select-head">
+            <span className="muted small-text">{chosen.length ? `${chosen.length} valda` : 'Välj en eller flera'}</span>
+            {chosen.length > 0 && (
+              <button className="btn small ghost" onClick={() => onChange([])}>
+                Rensa
+              </button>
+            )}
+          </div>
+          <div className="multi-select-options">
+            {keys.map((k) => (
+              <label key={k} className={`multi-select-option${value.includes(k) ? ' on' : ''}`}>
+                <input type="checkbox" checked={value.includes(k)} onChange={() => toggle(k)} />
+                {label(k)}
+              </label>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );

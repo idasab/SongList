@@ -630,8 +630,11 @@ describe('tonartsfilter', () => {
   });
 
   it('filtrerar fram låtar i samma tonart', () => {
-    expect(filterSongs(songs, { query: '', fullText: false, tags: [], keyId: '7' }).map((s) => s.id)).toEqual(['g', 'f-till-g']);
-    expect(filterSongs(songs, { query: '', fullText: false, tags: [], keyId: '1' }).map((s) => s.id)).toEqual(['db', 'ciss']);
+    expect(filterSongs(songs, { query: '', fullText: false, tags: [], keyIds: ['7'] }).map((s) => s.id)).toEqual(['g', 'f-till-g']);
+    expect(filterSongs(songs, { query: '', fullText: false, tags: [], keyIds: ['1'] }).map((s) => s.id)).toEqual(['db', 'ciss']);
+    // Flera tonarter: låtar i någon av dem
+    expect(filterSongs(songs, { query: '', fullText: false, tags: [], keyIds: ['7', '1'] }).map((s) => s.id)).toEqual(['g', 'f-till-g', 'db', 'ciss']);
+    expect(filterSongs(songs, { query: '', fullText: false, tags: [], keyIds: [] })).toHaveLength(songs.length);
   });
 
   it('filtrerar fram låtar utan kategori, även med en raderad kategori', () => {
