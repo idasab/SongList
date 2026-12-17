@@ -432,7 +432,7 @@ export function EditorPage() {
         </button>
       </Header>
 
-      <div className="editor-meta" style={showMeta ? undefined : { paddingBottom: 0 }}>
+      <div className={`editor-meta${showMeta ? '' : ' collapsed'}`}>
         {showMeta && (
           <>
             <div className="grid-4 grid-5">
@@ -511,7 +511,7 @@ export function EditorPage() {
             </label>
           </>
         )}
-        <div style={{ textAlign: 'center' }}>
+        <div className="meta-toggle">
           <button className="btn small" onClick={() => setShowMeta((v) => !v)}>
             {showMeta ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             {showMeta ? 'Dölj uppgifter' : `${meta.title || 'Namnlös'} – visa uppgifter`}
