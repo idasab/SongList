@@ -373,17 +373,7 @@ export function EditorPage() {
           </button>
         )}
       </div>
-      <textarea
-        ref={textRef}
-        className="source"
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        spellCheck={false}
-        autoCapitalize="off"
-        autoCorrect="off"
-        autoComplete="off"
-        wrap="off"
-      />
+      {/* Ackorden ovanför texten, så att tangentbordet inte täcker dem */}
       <div className="chord-bar" aria-label="Ackord i låten">
         <button
           className="btn small chordbtn"
@@ -410,6 +400,17 @@ export function EditorPage() {
           </button>
         ))}
       </div>
+      <textarea
+        ref={textRef}
+        className="source"
+        value={content}
+        onChange={(e) => setContent(e.target.value)}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        autoComplete="off"
+        wrap="off"
+      />
     </>
   );
 
