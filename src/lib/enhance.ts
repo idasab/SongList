@@ -1,6 +1,7 @@
 /**
  * Skarpare bild av en fil (t.ex. ett foto av noter): som en skanner. Papperet blir vitt även
- * där ljuset är ojämnt, noterna blir svarta och kanterna skärps. Resultatet är i gråskala.
+ * där ljuset är ojämnt, noterna blir svarta och kanterna skärps. Skuggor vid kanten (t.ex. ett
+ * mörkt hörn utanför papperet) blir vita. Resultatet är i gråskala.
  */
 
 /** Hur mörkt (andel av papperets ljushet) som blir helt svart, och hur ljust som blir vitt */
@@ -73,6 +74,61 @@ export function enhancePixels(data: Uint8ClampedArray, w: number, h: number) {
       data[p] = data[p + 1] = data[p + 2] = out;
       data[p + 3] = 255;
     }
+  }
+  clearEdgeShadows(data, w, h);
+}
+
+/** Mörkare än så räknas som svart när skuggor vid kanten letas upp */
+const SHADOW_DARK = 160;
+
+/**
+ * Svarta fält som når ut till bildens kant och är tjocka (en skugga eller bordet utanför
+ * papperet, t.ex. ett hörn) blir vita. Noter, notlinjer och text är tunna och lämnas kvar,
+ * även när de når kanten. Tjockleken räknas som ytan delad med fältets längsta sida.
+ */
+export function clearEdgeShadows(data: Uint8ClampedArray, w: number, h: number) {
+  const minThick = Math.max(8, Math.round(Math.min(w, h) / 100));
+  const seen = new Uint8Array(w * h);
+  const dark = (i: number) => data[i * 4] < SHADOW_DARK;
+  const stack = new Int32Array(w * h);
+  const fill = (start: number) => {
+    // Fältet som start hör till: dess pixlar, yta och utsträckning
+    const pixels: number[] = [];
+    let n = 0;
+    stack[n++] = start;
+    seen[start] = 1;
+    let x0 = w, x1 = 0, y0 = h, y1 = 0;
+    while (n) {
+      const i = stack[--n];
+      pixels.push(i);
+      const x = i % w;
+      const y = (i / w) | 0;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      const near = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1];
+      for (const j of near) {
+        if (j >= 0 && !seen[j] && dark(j)) {
+          seen[j] = 1;
+          stack[n++] = j;
+        }
+      }
+    }
+    const thick = pixels.length / Math.max(x1 - x0 + 1, y1 - y0 + 1);
+    if (thick < minThick) return;
+    for (const i of pixels) data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = 255;
+  };
+  const edge = (i: number) => {
+    if (!seen[i] && dark(i)) fill(i);
+  };
+  for (let x = 0; x < w; x++) {
+    edge(x);
+    edge((h - 1) * w + x);
+  }
+  for (let y = 0; y < h; y++) {
+    edge(y * w);
+    edge(y * w + w - 1);
   }
 }
 

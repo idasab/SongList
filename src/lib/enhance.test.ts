@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enhancePixels } from './enhance';
+import { clearEdgeShadows, enhancePixels } from './enhance';
 
 /** Ett gråaktigt "foto": papper som blir mörkare åt höger, med svarta streck (noter) på. */
 function photo(w: number, h: number) {
@@ -32,6 +32,32 @@ describe('enhancePixels', () => {
       expect(ink(x, 10)).toBe(true);
       expect(data[(10 * w + x) * 4]).toBeLessThan(30);
     }
+  });
+
+  it('gör ett mörkt hörn vid kanten vitt men lämnar noter och linjer kvar', () => {
+    const w = 400;
+    const h = 300;
+    const data = new Uint8ClampedArray(w * h * 4).fill(255);
+    const set = (x: number, y: number, v: number) => {
+      const p = (y * w + x) * 4;
+      data[p] = data[p + 1] = data[p + 2] = v;
+    };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (x + y < 60) set(x, y, 0); // skuggat hörn
+        if (y === 150 || y === 151) set(x, y, 0); // notlinje från kant till kant
+        if (x >= 200 && x < 230 && y >= 200 && y < 230) set(x, y, 0); // svart fält mitt på sidan
+        if (x === 399 && y > 100 && y < 140) set(x, y, 0); // tunt streck mot kanten
+      }
+    }
+    clearEdgeShadows(data, w, h);
+    const at = (x: number, y: number) => data[(y * w + x) * 4];
+    expect(at(5, 5)).toBe(255);
+    expect(at(30, 20)).toBe(255);
+    expect(at(0, 150)).toBe(0);
+    expect(at(399, 151)).toBe(0);
+    expect(at(210, 210)).toBe(0);
+    expect(at(399, 120)).toBe(0);
   });
 
   it('ger gråskala utan genomskinlighet', () => {
