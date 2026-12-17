@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearEdgeShadows, enhancePixels } from './enhance';
+import { clearEdgeShadows, clearFaintMarks, enhancePixels } from './enhance';
 
 /** Ett gråaktigt "foto": papper som blir mörkare åt höger, med svarta streck (noter) på. */
 function photo(w: number, h: number) {
@@ -58,6 +58,26 @@ describe('enhancePixels', () => {
     expect(at(399, 151)).toBe(0);
     expect(at(210, 210)).toBe(0);
     expect(at(399, 120)).toBe(0);
+  });
+
+  it('gör svaga gråa märken vita men behåller trycket med sina gråa kanter', () => {
+    const w = 100;
+    const h = 40;
+    const data = new Uint8ClampedArray(w * h * 4).fill(255);
+    const set = (x: number, y: number, v: number) => {
+      const p = (y * w + x) * 4;
+      data[p] = data[p + 1] = data[p + 2] = v;
+    };
+    for (let y = 10; y < 20; y++) {
+      for (let x = 10; x < 20; x++) set(x, y, 0); // tryck
+      set(20, y, 180); // grå kant intill trycket
+      for (let x = 60; x < 70; x++) set(x, y, 200); // genomlysning: grått utan svart kärna
+    }
+    clearFaintMarks(data, w, h);
+    const at = (x: number, y: number) => data[(y * w + x) * 4];
+    expect(at(15, 15)).toBe(0);
+    expect(at(20, 15)).toBe(180);
+    expect(at(65, 15)).toBe(255);
   });
 
   it('ger gråskala utan genomskinlighet', () => {

@@ -1,7 +1,8 @@
 /**
  * Skarpare bild av en fil (t.ex. ett foto av noter): som en skanner. Papperet blir vitt även
  * där ljuset är ojämnt, noterna blir svarta och kanterna skärps. Skuggor vid kanten (t.ex. ett
- * mörkt hörn utanför papperet) blir vita. Resultatet är i gråskala.
+ * mörkt hörn utanför papperet) och svaga gråa märken (t.ex. text som lyser igenom från
+ * baksidan) blir vita. Resultatet är i gråskala.
  */
 
 /** Hur mörkt (andel av papperets ljushet) som blir helt svart, och hur ljust som blir vitt */
@@ -76,6 +77,51 @@ export function enhancePixels(data: Uint8ClampedArray, w: number, h: number) {
     }
   }
   clearEdgeShadows(data, w, h);
+  clearFaintMarks(data, w, h);
+}
+
+/** Så mörkt att det säkert är tryck (noter, text) */
+const INK = 96;
+/** Ljusare än så räknas som papper */
+const PAPER = 250;
+
+/**
+ * Grått som inte sitter ihop med något svart blir vitt, t.ex. text som lyser igenom från
+ * baksidan eller smuts på papperet. Riktigt tryck har en svart kärna och behåller sina gråa
+ * kanter (så att det inte blir taggigt).
+ */
+export function clearFaintMarks(data: Uint8ClampedArray, w: number, h: number) {
+  const keep = new Uint8Array(w * h);
+  const stack = new Int32Array(w * h);
+  let n = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (data[i * 4] < INK) {
+      keep[i] = 1;
+      stack[n++] = i;
+    }
+  }
+  // Från det svarta ut genom det gråa (även diagonalt)
+  while (n) {
+    const i = stack[--n];
+    const x = i % w;
+    const y = (i / w) | 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      const yy = y + dy;
+      if (yy < 0 || yy >= h) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx;
+        if (xx < 0 || xx >= w) continue;
+        const j = yy * w + xx;
+        if (!keep[j] && data[j * 4] < PAPER) {
+          keep[j] = 1;
+          stack[n++] = j;
+        }
+      }
+    }
+  }
+  for (let i = 0; i < w * h; i++) {
+    if (!keep[i] && data[i * 4] < 255) data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = 255;
+  }
 }
 
 /** Mörkare än så räknas som svart när skuggor vid kanten letas upp */
