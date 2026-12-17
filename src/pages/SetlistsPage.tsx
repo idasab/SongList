@@ -18,9 +18,7 @@ import { Header, Sheet, toast } from '../components/ui';
 import { newId, type Setlist, type Song } from '../lib/model';
 import { liveFolders, liveSetlists, useStore } from '../store/useStore';
 import { useRememberScroll } from '../hooks/useRememberScroll';
-
-// Ihopfällda mappar sparas mellan sidbyten under sessionen
-const collapsed = new Set<string>();
+import { collapsedFolders as collapsed, sortSetlists } from '../components/SetlistPicker';
 
 // Tidpunkt då en dragning senast avslutades – så att släppet inte räknas som ett tryck på länken
 let lastDragEnd = 0;
@@ -88,10 +86,7 @@ export function SetlistsPage() {
 
   const folders = useMemo(() => liveFolders(foldersRec), [foldersRec]);
   const setlists = useMemo(
-    () =>
-      liveSetlists(setlistsRec).sort(
-        (a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.updatedAt - a.updatedAt,
-      ),
+    () => sortSetlists(liveSetlists(setlistsRec)),
     [setlistsRec],
   );
 

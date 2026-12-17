@@ -7,9 +7,9 @@ import { ExportSheet } from '../components/ExportSheet';
 import { CategorySelect } from '../components/CategorySelect';
 import { NO_ARTIST_GROUP, NO_CATEGORY, filterSongs, groupLetter, keyIdLabel, keysInLibrary, songKey, sortSongs } from '../lib/search';
 import { formatKey } from '../lib/chords';
-import { allTags, categoryName, liveCategories, liveSetlists, liveSongs, normalizeTags, useStore } from '../store/useStore';
-import { newId, songFiles, type Song } from '../lib/model';
-import { songCount } from '../lib/setlist';
+import { allTags, categoryName, liveCategories, liveSongs, normalizeTags, useStore } from '../store/useStore';
+import { newId, songFiles, type Setlist, type Song } from '../lib/model';
+import { SetlistPicker } from '../components/SetlistPicker';
 import { mergeKey, pieceGroups, pieceTitle } from '../lib/fileGroups';
 import { mergeSongs } from '../services/mergeSongs';
 import { askSubtitleArtist, subtitleToArtist } from '../lib/subtitleArtist';
@@ -563,16 +563,10 @@ function AddTagsSheet({
  * eller i en ny.
  */
 function AddToSetlistSheet({ songIds, onClose, onNew, onDone }: { songIds: string[]; onClose: () => void; onNew: () => void; onDone: () => void }) {
-  const setlistsRec = useStore((s) => s.setlists);
   const saveSetlist = useStore((s) => s.saveSetlist);
-  const setlists = useMemo(() => liveSetlists(setlistsRec).sort((a, b) => b.updatedAt - a.updatedAt), [setlistsRec]);
-  const already = (items: { songId: string }[]) => {
-    const have = new Set(items.map((i) => i.songId));
-    return songIds.filter((id) => have.has(id)).length;
-  };
+  const hasSetlists = useStore((s) => Object.values(s.setlists).some((sl) => !sl.deletedAt));
 
-  const add = async (id: string) => {
-    const sl = setlistsRec[id];
+  const add = async (sl: Setlist) => {
     const have = new Set(sl.items.map((i) => i.songId));
     const missing = songIds.filter((songId) => !have.has(songId));
     if (!missing.length) {
@@ -600,24 +594,8 @@ function AddToSetlistSheet({ songIds, onClose, onNew, onDone }: { songIds: strin
         </>
       }
     >
-      {setlists.length ? (
-        <div className="list">
-          {setlists.map((sl) => {
-            const n = already(sl.items);
-            return (
-              <div key={sl.id} className="list-item" role="button" onClick={() => void add(sl.id)}>
-                <div className="main">
-                  <div className="title">{sl.name}</div>
-                  <div className="sub">
-                    {songCountText(songCount(sl.items))}
-                    {n ? ` · ${n === songIds.length ? (n === 1 ? 'finns redan med' : 'alla finns redan med') : `${n} finns redan med`}` : ''}
-                  </div>
-                </div>
-                <Plus size={18} />
-              </div>
-            );
-          })}
-        </div>
+      {hasSetlists ? (
+        <SetlistPicker songIds={songIds} onPick={(sl) => void add(sl)} />
       ) : (
         <p className="muted">Du har inga setlistor än. Skapa en ny med låtarna.</p>
       )}

@@ -58,19 +58,20 @@ import {
   transposeSource,
   upsertDirective,
 } from '../lib/chordpro';
-import { liveSetlists, liveSongs, useStore } from '../store/useStore';
+import { liveSongs, useStore } from '../store/useStore';
 import { mergeSongs, splitSongFiles } from '../services/mergeSongs';
 import { ExportSheet } from '../components/ExportSheet';
 import { TapTempoSheet } from '../components/TapTempo';
 import { MetronomeDial, type MetronomeDialHandle } from '../components/MetronomeDial';
-import { newId, songFiles, type Song, type SongAttachment } from '../lib/model';
+import { newId, songFiles, type Setlist, type Song, type SongAttachment } from '../lib/model';
+import { SetlistPicker } from '../components/SetlistPicker';
 import { Metronome, beatsPerBar, parseTempo } from '../lib/metronome';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useSwipeNavigation } from '../hooks/useSwipeNavigation';
 import { AttachmentView, NO_ZOOM, clampZoom, useFilePages, zoomAround, type PageZoom } from '../components/AttachmentView';
 import { fileToAttachment } from '../services/fileImport';
-import { isCue, itemPath, itemTitle, itemTranspose, liveItems, songCount, withItemCapo } from '../lib/setlist';
+import { isCue, itemPath, itemTitle, itemTranspose, liveItems, withItemCapo } from '../lib/setlist';
 import { useAnnotationGestures, type AnnotTool } from '../hooks/useAnnotationGestures';
 import { EMPTY_ANNOTATIONS, INK_WIDTHS, addRowFractions, hasAnnotations, mergeAnnotations, type Annotations, type InkColor, type StickyNote } from '../lib/annotations';
 import { lastPlayed, songHistory, todayIso } from '../lib/history';
@@ -1691,14 +1692,11 @@ function HistorySheet({
 }
 
 function AddToSetlistSheet({ songId, onClose }: { songId: string; onClose: () => void }) {
-  const setlistsRec = useStore((s) => s.setlists);
   const saveSetlist = useStore((s) => s.saveSetlist);
-  const setlists = liveSetlists(setlistsRec).sort((a, b) => b.updatedAt - a.updatedAt);
   const [name, setName] = useState('');
 
-  const add = async (id?: string) => {
-    if (id) {
-      const sl = setlistsRec[id];
+  const add = async (sl?: Setlist) => {
+    if (sl) {
       await saveSetlist({ ...sl, items: [...sl.items, { id: newId(), songId }] });
       toast(`Tillagd i ${sl.name}`);
     } else {
@@ -1711,21 +1709,7 @@ function AddToSetlistSheet({ songId, onClose }: { songId: string; onClose: () =>
 
   return (
     <Sheet title="Lägg till i setlista" onClose={onClose}>
-      {setlists.length > 0 && (
-        <div className="list" style={{ marginBottom: 16 }}>
-          {setlists.map((sl) => (
-            <div key={sl.id} className="list-item" onClick={() => add(sl.id)}>
-              <div className="main">
-                <div className="title">{sl.name}</div>
-                <div className="sub">
-                  {songCount(sl.items)} låtar{sl.items.some((i) => i.songId === songId) ? ' · finns redan med' : ''}
-                </div>
-              </div>
-              <Plus size={18} />
-            </div>
-          ))}
-        </div>
-      )}
+      <SetlistPicker songIds={[songId]} onPick={(sl) => void add(sl)} />
       <div className="field">
         <span>Ny setlista</span>
         <div style={{ display: 'flex', gap: 8 }}>
