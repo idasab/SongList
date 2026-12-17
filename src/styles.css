@@ -2069,6 +2069,19 @@ textarea.note-text {
   display: block;
 }
 
+/* En skarpare sida (vitt papper, svarta noter) blir mörk med ljusa noter i mörkt läge och i
+   scenläget. Inte helt svart och vitt, så att den passar appens mörka färger. */
+:root[data-theme='dark'] .file-song.enhanced .attachment-page,
+.stage .file-song.enhanced .attachment-page {
+  filter: invert(0.93);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .file-song.enhanced .attachment-page {
+    filter: invert(0.93);
+  }
+}
+
 .import-thumb {
   flex-shrink: 0;
   width: 48px;

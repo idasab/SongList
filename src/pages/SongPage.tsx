@@ -1222,7 +1222,7 @@ export function SongPage() {
             </div>
           )}
           {isFile ? (
-            <div className={`song file-song${paged ? ' paged' : ''}`} style={{ fontSize: baseFont }}>
+            <div className={`song file-song${paged ? ' paged' : ''}${song.enhance ? ' enhanced' : ''}`} style={{ fontSize: baseFont }}>
               {/* I sidled syns titeln redan överst; sidan får hela höjden */}
               {!paged && (
                 <div className="song-head">
